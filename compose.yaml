@@ -1,0 +1,51 @@
+# Entorno local de desarrollo. Uso: cp .env.example .env && docker compose up
+# El navegador entra solo por http://localhost:5173; Vite reenvía /api,
+# /_allauth y /accounts al backend.
+
+services:
+  db:
+    image: postgres:19
+    env_file: .env
+    volumes:
+      # Desde la imagen 18, los datos viven bajo /var/lib/postgresql.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,urllib.error;\ntry: urllib.request.urlopen('http://localhost:8000/api/me/')\nexcept urllib.error.HTTPError: pass"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      # node_modules propio del contenedor, para no mezclarlo con el del host.
+      - /app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db-data:

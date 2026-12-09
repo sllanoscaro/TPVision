@@ -1,0 +1,175 @@
+"""Configuración de Django para TPVision.
+
+Todos los valores sensibles o dependientes del entorno se leen de variables de
+entorno (ver `.env.example` en la raíz del repositorio).
+"""
+
+import os
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def env_bool(name: str, default: bool = False) -> bool:
+    value = os.environ.get(name)
+    if value is None or value == "":
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "si", "sí", "on"}
+
+
+def env_list(name: str) -> list[str]:
+    return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
+
+
+# Proyecto solo para ejecución local (sin despliegue), por eso DEBUG es el
+# valor por defecto. Con DJANGO_DEBUG=false se exige DJANGO_SECRET_KEY.
+DEBUG = env_bool("DJANGO_DEBUG", default=True)
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Falta la variable DJANGO_SECRET_KEY.")
+    SECRET_KEY = "solo-para-desarrollo-local-no-usar-en-produccion"
+
+# El navegador siempre entra por http://localhost:5173 (proxy de Vite), que
+# reenvía el encabezado Host. "backend" permite llamadas entre contenedores.
+ALLOWED_HOSTS = ["localhost", "backend"]
+CSRF_TRUSTED_ORIGINS = ["http://localhost:5173"]
+
+# Sin django.contrib.admin: su ingreso con contraseña sería una puerta
+# alternativa al acceso con Google.
+INSTALLED_APPS = [
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
+    "allauth.headless",
+    "accounts",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("POSTGRES_DB", "tpvision"),
+        "USER": os.environ.get("POSTGRES_USER", "tpvision"),
+        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
+        "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
+        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+    }
+}
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+AUTH_PASSWORD_VALIDATORS = []  # Sin contraseñas propias: solo Google.
+
+AUTHENTICATION_BACKENDS = [
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+
+LANGUAGE_CODE = "es-cl"
+TIME_ZONE = "America/Santiago"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+    },
+}
+
+# Sesión en cookie HttpOnly. SameSite=Lax permite volver desde Google con la
+# sesión intacta. Sin HTTPS en la demo local, las cookies no son "Secure".
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # 14 días
+
+# --- Correos autorizados -----------------------------------------------------
+# Se comparan sin distinguir mayúsculas. Lista vacía = nadie puede ingresar.
+ALLOWED_EMAILS = frozenset(email.lower() for email in env_list("ALLOWED_EMAILS"))
+
+# --- django-allauth ----------------------------------------------------------
+HEADLESS_ONLY = True
+HEADLESS_CLIENTS = ("browser",)
+HEADLESS_FRONTEND_URLS = {
+    # Si se pierde el estado del flujo con Google, se vuelve a la pantalla de
+    # ingreso con el parámetro ?error=...
+    "socialaccount_login_error": "/ingreso",
+}
+
+SOCIALACCOUNT_ONLY = True
+SOCIALACCOUNT_ADAPTER = "accounts.adapters.AllowedEmailSocialAccountAdapter"
+SOCIALACCOUNT_AUTO_SIGNUP = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
+SOCIALACCOUNT_STORE_TOKENS = False
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APP": {
+            "client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
+            "secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+            "key": "",
+        },
+        "SCOPE": ["openid", "email", "profile"],
+        "AUTH_PARAMS": {"prompt": "select_account"},
+        "OAUTH_PKCE_ENABLED": True,
+    },
+}
+
+ACCOUNT_EMAIL_VERIFICATION = "none"  # Google ya verifica el correo.
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*"]
+
+# --- Django REST Framework ---------------------------------------------------
+REST_FRAMEWORK = {
+    # Sin sesión -> 401; con sesión pero sin autorización -> 403.
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "accounts.authentication.SessionAuthentication",
+    ],
+    # Todo endpoint queda protegido por defecto: sesión válida y correo en la
+    # lista de autorizados.
+    "DEFAULT_PERMISSION_CLASSES": [
+        "accounts.permissions.IsAllowedUser",
+    ],
+    "DEFAULT_RENDERER_CLASSES": [
+        "rest_framework.renderers.JSONRenderer",
+    ],
+}

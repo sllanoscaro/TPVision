@@ -1,0 +1,66 @@
+/*
+ * Variables de diseño de TPVision: tema oscuro único, tarjetas tipo bento.
+ * Los componentes usan solo estas variables, nunca colores sueltos.
+ * Los pares de texto y fondo se verifican en tokens.test.ts (contraste ≥ 4.5:1).
+ */
+:root {
+  color-scheme: dark;
+
+  /* Colores */
+  --color-bg: #17130f;
+  --color-surface: #231d18;
+  --color-border: #3a3129;
+  --color-text: #f7f2ec;
+  --color-text-muted: #c0b5a9;
+  --color-primary: #fb923c;
+  --color-on-primary: #17130f;
+  --color-primary-soft: rgb(251 146 60 / 0.14);
+  --color-danger: #fca5a5;
+  --color-danger-soft: rgb(252 165 165 / 0.1);
+
+  /* Tipografía (Outfit empaquetada con la app) */
+  --font-sans: 'Outfit Variable', system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Espaciado (ritmo de 4 px) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Formas */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --radius-full: 999px;
+
+  /* Iconos (Phosphor, un solo grosor) */
+  --icon-md: 1.5rem;
+
+  /* Interacción */
+  --target-size: 44px;
+  --focus-ring: 2px solid var(--color-primary);
+  --duration-fast: 150ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Estructura */
+  --header-height: 4rem;
+  --bottom-nav-height: 4rem;
+  --content-max: 72rem;
+
+  /* Capas */
+  --z-header: 10;
+  --z-bottom-nav: 10;
+  --z-skip-link: 100;
+}
