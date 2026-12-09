@@ -1,0 +1,33 @@
+schema: spec-driven
+
+context: |
+  Documentación actualizada de librerías, frameworks y APIs: consultar el MCP
+  Context7.
+
+rules:
+  proposal:
+    - &espanol >-
+      Escribir en español. Mantener en inglés los encabezados y palabras clave que
+      OpenSpec exige (por ejemplo "## ADDED Requirements", "### Requirement:",
+      "#### Scenario:", SHALL, MUST, WHEN, THEN).
+  specs:
+    - *espanol
+  design:
+    - *espanol
+    - &uiux Usar el skill ui-ux-pro-max para toda planificación de diseño UI/UX.
+  tasks:
+    - *espanol
+    - *uiux
+
+operations:
+  apply:
+    guidance:
+      - Usar el skill ui-ux-pro-max en toda implementación de diseño UI/UX.
+      - >-
+        En tareas de código web, usar el skill modern-web-guidance para las buenas
+        prácticas generales.
+      - Organizar y nombrar las ramas según Gitflow.
+  archive:
+    guidance:
+      - Escribir en español.
+      - Organizar y nombrar las ramas según Gitflow.
