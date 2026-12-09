@@ -1,0 +1,112 @@
+.screen {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-5);
+  min-block-size: 100dvh;
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.card {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-inline-size: 28rem;
+  padding: var(--space-6) var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.icon {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  color: var(--color-danger);
+}
+
+.title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.retry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-size);
+  padding-inline: var(--space-5);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 0;
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter var(--duration-fast) var(--ease-out);
+}
+
+.retry:hover {
+  filter: brightness(1.08);
+}
+
+.retry svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+/* Indicador indeterminado sobre <progress> (anunciado por lectores de pantalla). */
+.spinner {
+  --size: 2.5rem;
+  --thickness: 3px;
+
+  inline-size: var(--size);
+  block-size: var(--size);
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--color-primary) 0 30%, var(--color-border) 0);
+  mask-image: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--thickness)),
+    black calc(100% - var(--thickness))
+  );
+  animation: spin 1s linear infinite;
+}
+
+/* Reglas separadas: un pseudoelemento desconocido invalidaría toda la lista. */
+.spinner::-webkit-progress-bar {
+  background: none;
+}
+
+.spinner::-webkit-progress-value {
+  background: none;
+}
+
+.spinner::-moz-progress-bar {
+  background: none;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    /* Más lento, pero visible: la persona sabe que el sistema sigue trabajando. */
+    animation-duration: 6s;
+  }
+}
+
+@media (forced-colors: active) {
+  .spinner {
+    forced-color-adjust: none;
+    background: conic-gradient(CanvasText 0 30%, Canvas 0);
+  }
+}
