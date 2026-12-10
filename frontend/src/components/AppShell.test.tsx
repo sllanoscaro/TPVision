@@ -64,11 +64,52 @@ describe('estructura y navegación', () => {
 
   it('una sección no implementada indica que estará disponible próximamente', async () => {
     mockBackend('authenticated')
-    const { user } = renderApp('/inventario')
+    const { user } = renderApp('/rutas')
 
     expect(await screen.findByText('Esta sección estará disponible próximamente.')).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Volver a Inicio' }))
     expect(currentPath()).toBe('/')
+  })
+
+  it.each([
+    ['/pedidos', 'Pedidos'],
+    ['/clientes', 'Clientes'],
+    ['/inventario', 'Inventario'],
+  ])('%s ya tiene contenido y no muestra el aviso de próximamente', async (path, name) => {
+    mockBackend('authenticated', {
+      'GET /api/orders/': () => [],
+      'GET /api/customers/': () => [],
+      'GET /api/products/': () => [],
+    })
+    renderApp(path)
+
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
+    expect(screen.queryByText('Esta sección estará disponible próximamente.')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['/rutas', 'Rutas'],
+    ['/proyeccion', 'Proyección'],
+  ])('%s sigue indicando que estará disponible próximamente', async (path, name) => {
+    mockBackend('authenticated')
+    renderApp(path)
+
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
+    expect(screen.getByText('Esta sección estará disponible próximamente.')).toBeInTheDocument()
+  })
+
+  it('en Inicio, solo Rutas y Proyección llevan la marca "Próximamente"', async () => {
+    mockBackend('authenticated')
+    renderApp('/')
+    const tiles = within(await screen.findByRole('list', { name: 'Accesos a las secciones' })).getAllByRole('link')
+
+    expect(tiles.map((tile) => tile.textContent)).toEqual([
+      'Pedidos',
+      'Clientes',
+      'Inventario',
+      'Rutas, Próximamente',
+      'Proyección, Próximamente',
+    ])
   })
 
   it('Proyección se puede abrir desde Inicio (acceso en teléfono)', async () => {

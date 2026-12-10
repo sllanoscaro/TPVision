@@ -10,6 +10,14 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
 | Base de datos | PostgreSQL 19 |
 | Entorno | Docker Compose (solo local) |
 
+## Qué incluye
+
+- **Acceso** con la cuenta de Google, limitado a los correos de `ALLOWED_EMAILS`.
+- **Clientes:** registro con celular chileno único (se normaliza a `+569XXXXXXXX`), dirección, comuna (Temuco o Padre Las Casas) y horario habitual de entrega; búsqueda por nombre o celular; desactivación de clientes con pedidos.
+- **Inventario:** catálogo de productos (marca, peso por bolsa y precio). El control de stock llegará en un change posterior.
+- **Pedidos:** líneas de productos con el precio del momento, cargo por despacho configurable y ajuste; estados Pendiente → Confirmado → En reparto → Entregado → Finalizado (más Cancelado y Reprogramado), pago independiente del estado, finalización automática al quedar entregado y pagado, e historial de cada cambio.
+- Rutas y Proyección aparecen en la navegación como "próximamente".
+
 ## Requisitos
 
 - Docker con Docker Compose v2.
@@ -42,6 +50,12 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
 4. Abrir **http://localhost:5173**. Usar siempre `localhost`, no `127.0.0.1`: son orígenes distintos para el navegador y para Google.
 
 El código de `backend/` y `frontend/` se monta en los contenedores, así que los cambios se recargan al guardar. Si cambian las dependencias (`uv.lock` o `package-lock.json`), reconstruir con `docker compose up --build`.
+
+Las migraciones se aplican al arrancar el backend. Si llegan migraciones nuevas con los servicios ya levantados (por ejemplo, al cambiar de rama), aplicarlas con:
+
+```bash
+docker compose exec backend uv run python manage.py migrate
+```
 
 ### Comandos útiles
 
@@ -108,8 +122,9 @@ docker compose exec backend uv run pytest
 # Frontend: Vitest + Testing Library
 docker compose exec frontend npm test
 
-# Verificar los artefactos de OpenSpec
-openspec validate base-proyecto --strict
+# Verificar los artefactos de OpenSpec: el change en curso, o todo (specs y changes activos)
+openspec validate clientes-y-pedidos --strict
+openspec validate --all --strict
 ```
 
 El frontend también puede probarse y compilarse fuera de Docker, desde `frontend/`, con `npm install`, `npm test` y `npm run build`.
@@ -117,9 +132,23 @@ El frontend también puede probarse y compilarse fuera de Docker, desde `fronten
 ## Estructura
 
 ```
-backend/            Proyecto Django (config/) y app de cuentas (accounts/)
-frontend/           Aplicación React (src/)
+backend/
+  config/           Configuración del proyecto Django y rutas de la API (/api/...)
+  accounts/         Acceso con Google y lista de correos autorizados
+  customers/        Clientes: normalización del celular, búsqueda y API
+  products/         Catálogo de productos y API
+  orders/           Pedidos: modelos, reglas de estado (services.py), historial y API
+  conftest.py       Datos y clientes de prueba compartidos por pytest
+frontend/src/
+  auth/             Sesión del usuario y protección de las rutas
+  components/       Componentes compartidos (botones, campos, diálogos, insignias de estado…)
+  lib/              Llamadas a la API, formatos (montos, fechas) y hooks
+  pages/            Pantallas: customers/, inventory/ y orders/
+  styles/           Tokens de diseño (colores, espacios, tipografía) y estilos globales
+  test/             Utilidades de prueba (backend simulado, datos de ejemplo)
 openspec/           Especificaciones y changes de OpenSpec
 compose.yaml        Servicios db, backend y frontend
 .env.example        Variables de entorno documentadas (copiar a .env)
 ```
+
+Las reglas de negocio de los pedidos viven en el backend (`orders/services.py`): la API informa en cada pedido las transiciones permitidas (`allowed_transitions`) y los campos editables (`editable_fields`), y el frontend muestra las acciones a partir de ellos.

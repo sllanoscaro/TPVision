@@ -53,6 +53,9 @@ INSTALLED_APPS = [
     "allauth.socialaccount.providers.google",
     "allauth.headless",
     "accounts",
+    "customers",
+    "products",
+    "orders",
 ]
 
 MIDDLEWARE = [

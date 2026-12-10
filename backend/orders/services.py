@@ -1,0 +1,391 @@
+"""Reglas de negocio de los pedidos: creación, transiciones, pago y edición.
+
+Cada operación corre en una transacción con el pedido bloqueado
+(`select_for_update`), así dos solicitudes simultáneas no se saltan una regla.
+
+- `OrderValidationError` (400): datos inválidos, con errores por campo.
+- `OrderConflict` (409): la operación no está permitida en el estado actual.
+"""
+
+from collections.abc import Iterable
+from datetime import date, time
+from typing import TypedDict
+
+from django.db import transaction
+from django.utils import timezone
+
+from customers.models import Customer
+from products.models import Product
+
+from .models import DeliverySettings, Order, OrderEvent, OrderEventKind, OrderLine, OrderStatus
+
+S = OrderStatus
+
+TRANSITIONS: dict[str, tuple[str, ...]] = {
+    # La primera transición de cada estado es la siguiente "natural" (acción primaria).
+    S.PENDING: (S.CONFIRMED, S.CANCELLED),
+    S.CONFIRMED: (S.OUT_FOR_DELIVERY, S.CANCELLED),
+    S.OUT_FOR_DELIVERY: (S.DELIVERED, S.RESCHEDULED),
+    S.RESCHEDULED: (S.CONFIRMED,),
+    S.DELIVERED: (),  # pasa sola a Finalizado cuando además está pagado
+    S.FINALIZED: (),
+    S.CANCELLED: (),
+}
+
+DELIVERY_FIELDS = ("delivery_date", "window_from", "window_to")
+SCALAR_FIELDS = ("address", "commune", *DELIVERY_FIELDS, "delivery_fee", "adjustment")
+# "add_bags": durante el reparto solo se agregan líneas o se aumentan cantidades.
+ADD_BAGS = "add_bags"
+EDITABLE_FIELDS: dict[str, tuple[str, ...]] = {
+    S.PENDING: ("lines", *SCALAR_FIELDS),
+    S.CONFIRMED: ("lines", *SCALAR_FIELDS),
+    S.OUT_FOR_DELIVERY: (ADD_BAGS,),
+    S.RESCHEDULED: DELIVERY_FIELDS,
+}
+
+NO_LINES = "Agrega al menos un producto."
+NEGATIVE_TOTAL = "El total no puede ser negativo: revisa el ajuste."
+INCOMPLETE_WINDOW = "Ingresa la hora de inicio y la de término de la franja."
+INVALID_WINDOW = "La franja no es válida: la hora de inicio debe ser anterior a la de término."
+INVALID_QUANTITY = "La cantidad debe ser un número entero de bolsas mayor que cero."
+
+
+class LineInput(TypedDict):
+    product: Product
+    quantity: int
+
+
+class OrderValidationError(Exception):
+    def __init__(self, errors: dict[str, list[str]]):
+        super().__init__(errors)
+        self.errors = errors
+
+
+class OrderConflict(Exception):
+    def __init__(self, message: str, code: str):
+        super().__init__(message)
+        self.message = message
+        self.code = code
+
+
+def allowed_transitions(status: str) -> list[str]:
+    return list(TRANSITIONS[status])
+
+
+def editable_fields(status: str) -> list[str]:
+    return list(EDITABLE_FIELDS.get(status, ()))
+
+
+def status_label(status: str) -> str:
+    return S(status).label
+
+
+# --- Validaciones compartidas ----------------------------------------------
+
+
+def _add(errors: dict[str, list[str]], field: str, message: str) -> None:
+    errors.setdefault(field, []).append(message)
+
+
+def _validate_window(errors, start: time | None, end: time | None) -> None:
+    if (start is None) != (end is None):
+        _add(errors, "window_from" if start is None else "window_to", INCOMPLETE_WINDOW)
+    elif start is not None and start >= end:
+        _add(errors, "window_to", INVALID_WINDOW)
+
+
+def _validate_lines(errors, lines: list[LineInput], existing_products: Iterable[int] = ()) -> None:
+    """Al menos una línea, sin productos repetidos y con cantidades válidas.
+
+    Los productos nuevos en el pedido deben estar activos; uno ya presente en
+    el pedido se conserva aunque se haya desactivado después.
+    """
+    existing = set(existing_products)
+    if not lines:
+        _add(errors, "lines", NO_LINES)
+        return
+    seen: set[int] = set()
+    for line in lines:
+        product, quantity = line["product"], line["quantity"]
+        if product.pk in seen:
+            _add(
+                errors,
+                "lines",
+                f"{product.label} ya está en el pedido: modifica la cantidad de esa línea.",
+            )
+        seen.add(product.pk)
+        if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity < 1:
+            _add(errors, "lines", INVALID_QUANTITY)
+        if product.pk not in existing and not product.is_active:
+            _add(errors, "lines", f"{product.label} está desactivado: elige otro producto.")
+
+
+def _validate_total(errors, subtotal: int, delivery_fee: int, adjustment: int) -> None:
+    if delivery_fee < 0:
+        _add(errors, "delivery_fee", "El cargo por despacho no puede ser negativo.")
+    elif subtotal + delivery_fee + adjustment < 0:
+        _add(errors, "adjustment", NEGATIVE_TOTAL)
+
+
+def _record_status(order: Order, from_status: str | None, to_status: str) -> None:
+    OrderEvent.objects.create(
+        order=order, kind=OrderEventKind.STATUS_CHANGE, from_status=from_status, to_status=to_status
+    )
+
+
+def _change_status(order: Order, to_status: str, extra_fields: Iterable[str] = ()) -> None:
+    from_status = order.status
+    order.status = to_status
+    order.save(update_fields=["status", *extra_fields])
+    _record_status(order, from_status, to_status)
+
+
+def _finalize_if_done(order: Order) -> None:
+    """Entregado y pagado pasa solo a Finalizado, sin importar qué ocurrió primero."""
+    if order.status == S.DELIVERED and order.is_paid:
+        _change_status(order, S.FINALIZED)
+
+
+def _lock(order_id: int) -> Order:
+    return Order.objects.select_for_update().get(pk=order_id)
+
+
+# --- Creación --------------------------------------------------------------
+
+
+def create_order(
+    *,
+    customer: Customer | None,
+    lines: list[LineInput],
+    address: str | None = None,
+    commune: str | None = None,
+    delivery_date: date | None = None,
+    window_from: time | None = None,
+    window_to: time | None = None,
+    delivery_fee: int | None = None,
+    adjustment: int = 0,
+) -> Order:
+    """Crea un pedido Pendiente.
+
+    Copia la dirección y la comuna del cliente (salvo que se indiquen otras),
+    el precio vigente de cada producto y el cargo por despacho configurado
+    (salvo que se indique otro).
+    """
+    errors: dict[str, list[str]] = {}
+    if customer is None:
+        _add(errors, "customer", "Elige un cliente.")
+    elif not customer.is_active:
+        _add(errors, "customer", "El cliente está desactivado: reactívalo o elige otro.")
+    _validate_lines(errors, lines)
+    _validate_window(errors, window_from, window_to)
+    if delivery_fee is None:
+        delivery_fee = DeliverySettings.load().delivery_fee
+    subtotal = sum(line["quantity"] * line["product"].unit_price for line in lines)
+    _validate_total(errors, subtotal, delivery_fee, adjustment)
+    if errors:
+        raise OrderValidationError(errors)
+
+    with transaction.atomic():
+        order = Order.objects.create(
+            customer=customer,
+            address=address or customer.address,
+            commune=commune or customer.commune,
+            delivery_date=delivery_date,
+            window_from=window_from,
+            window_to=window_to,
+            delivery_fee=delivery_fee,
+            adjustment=adjustment,
+        )
+        OrderLine.objects.bulk_create(
+            OrderLine(
+                order=order,
+                product=line["product"],
+                quantity=line["quantity"],
+                unit_price=line["product"].unit_price,
+            )
+            for line in lines
+        )
+        _record_status(order, None, S.PENDING)
+    return order
+
+
+# --- Transiciones y pago ---------------------------------------------------
+
+
+def transition(order_id: int, to_status: str) -> Order:
+    with transaction.atomic():
+        order = _lock(order_id)
+        if to_status not in TRANSITIONS[order.status]:
+            if not TRANSITIONS[order.status]:
+                message = (
+                    f"La transición no está permitida: el pedido está "
+                    f"{status_label(order.status)} y ya no cambia de estado."
+                )
+            else:
+                message = (
+                    f"La transición no está permitida: no se puede pasar de "
+                    f"{status_label(order.status)} a {status_label(to_status)}."
+                )
+            raise OrderConflict(message, "transition_not_allowed")
+
+        extra_fields: list[str] = []
+        if to_status == S.CONFIRMED and not all(getattr(order, f) for f in DELIVERY_FIELDS):
+            raise OrderConflict(
+                "Falta acordar la entrega: ingresa la fecha y la franja horaria antes de confirmar.",
+                "delivery_required",
+            )
+        if to_status == S.CANCELLED and order.is_paid:
+            raise OrderConflict(
+                "El pedido está pagado: primero desmarca el pago para cancelarlo.", "paid"
+            )
+        if to_status == S.DELIVERED:
+            order.delivered_at = timezone.now()
+            extra_fields.append("delivered_at")
+
+        _change_status(order, to_status, extra_fields)
+        _finalize_if_done(order)
+    return order
+
+
+def set_paid(order_id: int, is_paid: bool) -> Order:
+    with transaction.atomic():
+        order = _lock(order_id)
+        if order.status in (S.CANCELLED, S.FINALIZED):
+            raise OrderConflict(
+                f"El pedido está {status_label(order.status)}: su pago ya no se puede cambiar.",
+                "payment_locked",
+            )
+        if order.is_paid != is_paid:
+            order.is_paid = is_paid
+            order.save(update_fields=["is_paid"])
+        _finalize_if_done(order)
+    return order
+
+
+# --- Edición ---------------------------------------------------------------
+
+
+def update_order(order_id: int, changes: dict) -> Order:
+    """Edita el pedido según su estado.
+
+    - Pendiente y Confirmado: líneas, dirección, comuna, entrega, cargo y ajuste.
+    - En reparto: solo agregar líneas o aumentar cantidades (queda en el historial).
+    - Reprogramado: solo fecha y franja.
+    - Desde Entregado: nada.
+
+    Un campo enviado con el mismo valor que ya tiene no cuenta como cambio.
+    """
+    with transaction.atomic():
+        order = _lock(order_id)
+        current = {line.product_id: line for line in order.lines.select_related("product")}
+        new_lines: list[LineInput] | None = changes.get("lines")
+        changed = {
+            field
+            for field in SCALAR_FIELDS
+            if field in changes and changes[field] != getattr(order, field)
+        }
+        lines_changed = new_lines is not None and (
+            {line["product"].pk: line["quantity"] for line in new_lines}
+            != {pid: line.quantity for pid, line in current.items()}
+        )
+        _check_editable(order, changed, lines_changed, current, new_lines)
+        if not changed and not lines_changed:
+            return order
+
+        values = {field: changes.get(field, getattr(order, field)) for field in SCALAR_FIELDS}
+        errors: dict[str, list[str]] = {}
+        _validate_window(errors, values["window_from"], values["window_to"])
+        if order.status == S.CONFIRMED:
+            for field in DELIVERY_FIELDS:
+                if values[field] is None:
+                    _add(errors, field, "Un pedido confirmado necesita fecha y franja de entrega.")
+        lines = new_lines if new_lines is not None else [
+            {"product": line.product, "quantity": line.quantity} for line in current.values()
+        ]
+        if new_lines is not None:
+            _validate_lines(errors, new_lines, existing_products=current)
+        subtotal = sum(
+            line["quantity"]
+            * (current[line["product"].pk].unit_price if line["product"].pk in current else line["product"].unit_price)
+            for line in lines
+        )
+        _validate_total(errors, subtotal, values["delivery_fee"], values["adjustment"])
+        if errors:
+            raise OrderValidationError(errors)
+
+        for field in changed:
+            setattr(order, field, values[field])
+        if changed:
+            order.save(update_fields=sorted(changed))
+        if lines_changed:
+            added = _replace_lines(order, current, new_lines)
+            if order.status == S.OUT_FOR_DELIVERY and added:
+                OrderEvent.objects.create(
+                    order=order,
+                    kind=OrderEventKind.BAGS_ADDED,
+                    detail={"lines": added, "bags": sum(item["added"] for item in added)},
+                )
+    return order
+
+
+def _check_editable(order, changed, lines_changed, current, new_lines) -> None:
+    status = order.status
+    if status in (S.PENDING, S.CONFIRMED):
+        return
+    if status == S.OUT_FOR_DELIVERY:
+        only_additions = new_lines is None or all(
+            any(line["product"].pk == pid and line["quantity"] >= existing.quantity for line in new_lines)
+            for pid, existing in current.items()
+        )
+        if changed or not only_additions:
+            raise OrderConflict(
+                "Durante el reparto solo puedes agregar bolsas: no se pueden quitar líneas, "
+                "reducir cantidades ni cambiar otros datos.",
+                "add_bags_only",
+            )
+        return
+    if status == S.RESCHEDULED:
+        if lines_changed or changed - set(DELIVERY_FIELDS):
+            raise OrderConflict(
+                "Un pedido reprogramado solo admite cambiar la fecha y la franja de entrega.",
+                "delivery_only",
+            )
+        return
+    if changed or lines_changed:
+        raise OrderConflict(
+            f"El pedido está {status_label(status)} y ya no se puede modificar.", "not_editable"
+        )
+
+
+def _replace_lines(order: Order, current: dict[int, OrderLine], new_lines: list[LineInput]) -> list[dict]:
+    """Deja las líneas del pedido como `new_lines` y devuelve las bolsas agregadas.
+
+    Las líneas existentes conservan su precio; las nuevas toman el vigente.
+    """
+    added: list[dict] = []
+    wanted = {line["product"].pk: line for line in new_lines}
+    for pid, line in current.items():
+        if pid not in wanted:
+            line.delete()
+    for pid, line_input in wanted.items():
+        quantity = line_input["quantity"]
+        existing = current.get(pid)
+        previous = existing.quantity if existing else 0
+        if existing is None:
+            product = line_input["product"]
+            OrderLine.objects.create(
+                order=order, product=product, quantity=quantity, unit_price=product.unit_price
+            )
+        elif quantity != existing.quantity:
+            existing.quantity = quantity
+            existing.save(update_fields=["quantity"])
+        if quantity > previous:
+            added.append(
+                {
+                    "product_id": pid,
+                    "product": line_input["product"].label,
+                    "added": quantity - previous,
+                    "quantity": quantity,
+                }
+            )
+    return added

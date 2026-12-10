@@ -8,4 +8,7 @@ urlpatterns = [
     path("_allauth/", include("allauth.headless.urls")),
     # API propia. Protegida por defecto (accounts.permissions.IsAllowedUser).
     path("api/", include("accounts.urls")),
+    path("api/", include("customers.urls")),
+    path("api/", include("products.urls")),
+    path("api/", include("orders.urls")),
 ]

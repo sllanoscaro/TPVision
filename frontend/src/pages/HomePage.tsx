@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
-import { UPCOMING_SECTIONS } from '../sections'
+import { HOME_SECTIONS } from '../sections'
 import styles from './Page.module.css'
 
 export function HomePage() {
@@ -18,7 +18,7 @@ export function HomePage() {
 
       {/* Accesos a cada sección. En teléfono, Proyección se abre desde aquí. */}
       <ul className={styles.grid} aria-label="Accesos a las secciones">
-        {UPCOMING_SECTIONS.map((section) => {
+        {HOME_SECTIONS.map((section) => {
           const SectionIcon = section.icon
           return (
             <li key={section.path}>
@@ -26,11 +26,13 @@ export function HomePage() {
                 <SectionIcon className={styles.tileIcon} aria-hidden="true" />
                 <span className={styles.tileFooter}>
                   <span className={styles.tileTitle}>{section.label}</span>
-                  <span className={styles.tag}>
-                    {/* Separa el nombre accesible: "Pedidos, próximamente". */}
-                    <span className="visually-hidden">, </span>
-                    Próximamente
-                  </span>
+                  {!section.implemented && (
+                    <span className={styles.tag}>
+                      {/* Separa el nombre accesible: "Rutas, próximamente". */}
+                      <span className="visually-hidden">, </span>
+                      Próximamente
+                    </span>
+                  )}
                 </span>
               </Link>
             </li>

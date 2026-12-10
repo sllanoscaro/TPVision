@@ -1,0 +1,281 @@
+.filters {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.groupLegend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+/* Los chips envuelven en varias líneas: sin desplazamiento horizontal. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--target-size);
+  padding-inline: var(--space-3);
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.chip:hover {
+  border-color: var(--color-text-muted);
+}
+
+.chip:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Seleccionado: fondo y marca (no solo color). */
+.chip[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.chip svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-3);
+  max-inline-size: var(--field-max);
+}
+
+.summaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Teléfono: cada fila de la tabla es una tarjeta. */
+.table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.table thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table tbody {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'customer status'
+    'delivery delivery'
+    'bags total';
+  gap: var(--space-1) var(--space-3);
+  min-block-size: var(--target-size);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.row:hover,
+.row:focus-within {
+  border-color: var(--color-primary);
+}
+
+.row td {
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.customer {
+  grid-area: customer;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.number {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+/* El enlace cubre toda la fila: una sola área táctil. */
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.status {
+  grid-area: status;
+  justify-self: end;
+}
+
+.delivery {
+  grid-area: delivery;
+  color: var(--color-text-muted);
+}
+
+/* En teléfono, "Temuco · jue, 17 dic"; en la tabla, la comuna va en su propia línea. */
+.commune::after {
+  content: ' ·';
+}
+
+.bags {
+  grid-area: bags;
+  color: var(--color-text-muted);
+}
+
+.total {
+  grid-area: total;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.unpaid {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+@media (width >= 768px) {
+  .table thead {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .table thead {
+    display: table-header-group;
+  }
+
+  .table tbody {
+    display: table-row-group;
+  }
+
+  .row {
+    display: table-row;
+    background: none;
+    border: 0;
+  }
+
+  .table th,
+  .row td {
+    padding: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .table th {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+
+  .table .end {
+    text-align: end;
+  }
+
+  .row:hover td,
+  .row:focus-within td {
+    background: var(--color-surface);
+  }
+
+  .customer {
+    font-size: var(--text-base);
+  }
+
+  .delivery,
+  .bags {
+    color: inherit;
+  }
+
+  .commune {
+    display: block;
+  }
+
+  .commune::after {
+    content: none;
+  }
+
+  .total {
+    display: table-cell;
+    text-align: end;
+  }
+
+  .total > * + * {
+    margin-inline-start: var(--space-2);
+  }
+
+  .status {
+    text-align: start;
+  }
+}
