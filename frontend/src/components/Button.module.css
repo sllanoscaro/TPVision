@@ -1,0 +1,91 @@
+.button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-size);
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    filter var(--duration-fast) var(--ease-out);
+}
+
+.button svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.primary:hover {
+  filter: brightness(1.08);
+}
+
+.secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.secondary:hover {
+  background: var(--color-border);
+}
+
+/* Acción destructiva: color de peligro y contorno, separada de la primaria. */
+.danger {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.danger:hover {
+  filter: brightness(1.15);
+}
+
+/* Acción terciaria sin fondo (por ejemplo, quitar una línea). */
+.ghost {
+  background: transparent;
+  color: var(--color-text);
+}
+
+.ghost:hover {
+  background: var(--color-surface);
+}
+
+/* Botón de solo icono: área táctil cuadrada de 44 px. */
+.icon {
+  inline-size: var(--target-size);
+  padding-inline: 0;
+}
+
+.block {
+  inline-size: 100%;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+@media (forced-colors: active) {
+  .button {
+    border-color: ButtonText;
+  }
+}

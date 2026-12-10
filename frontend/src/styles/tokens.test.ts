@@ -59,6 +59,11 @@ describe('contraste de los pares de texto y fondo (WCAG AA, 4.5:1)', () => {
     ['primario sobre resalte de sección actual', c('color-primary'), over(c('color-primary-soft'), bg)],
     ['error sobre tarjeta', c('color-danger'), over(c('color-danger-soft'), surface)],
     ['error sobre fondo', c('color-danger'), bg],
+    ...(['success', 'info', 'warning', 'danger', 'primary'] as const).flatMap((tone): [string, Rgba, Rgba][] => [
+      [`${tone} sobre su fondo suave en una tarjeta (insignias)`, c(`color-${tone}`), over(c(`color-${tone}-soft`), surface)],
+      [`${tone} sobre su fondo suave en el fondo`, c(`color-${tone}`), over(c(`color-${tone}-soft`), bg)],
+      [`${tone} sobre tarjeta`, c(`color-${tone}`), surface],
+    ]),
   ]
 
   it.each(pairs)('%s', (_name, fg, back) => {
@@ -70,5 +75,10 @@ describe('contraste de elementos no textuales (3:1)', () => {
   it('el anillo de foco destaca sobre fondo y tarjeta', () => {
     expect(contrast(c('color-primary'), bg)).toBeGreaterThanOrEqual(3)
     expect(contrast(c('color-primary'), surface)).toBeGreaterThanOrEqual(3)
+  })
+
+  it('el borde de los campos se distingue sobre fondo y tarjeta', () => {
+    expect(contrast(c('color-border-strong'), bg)).toBeGreaterThanOrEqual(3)
+    expect(contrast(c('color-border-strong'), surface)).toBeGreaterThanOrEqual(3)
   })
 })

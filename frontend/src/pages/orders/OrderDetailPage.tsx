@@ -1,0 +1,429 @@
+import {
+  ArrowCounterClockwise,
+  CalendarCheck,
+  CheckCircle,
+  Clock,
+  Package,
+  PencilSimple,
+  Plus,
+  Truck,
+  XCircle,
+} from '@phosphor-icons/react'
+import type { Icon } from '@phosphor-icons/react'
+import { useCallback, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Button } from '../../components/Button'
+import { ButtonLink } from '../../components/ButtonLink'
+import { ConfirmDialog } from '../../components/Dialog'
+import { Flash } from '../../components/Flash'
+import formStyles from '../../components/Form.module.css'
+import { LoadState } from '../../components/LoadState'
+import { PageHeader } from '../../components/PageHeader'
+import { StatusBadge } from '../../components/StatusBadge'
+import { ApiError } from '../../lib/api'
+import { communeLabel, formatPhone } from '../../lib/customers'
+import { flash } from '../../lib/flash'
+import { formatCLP, formatDateTime, formatInteger, formatLongDate, formatWindow } from '../../lib/format'
+import { getOrder, setOrderPaid, STATUS_LABELS, transitionOrder } from '../../lib/orders'
+import type { OrderDetail, OrderEvent, OrderStatus } from '../../lib/orders'
+import { ordersListPath } from '../../lib/ordersList'
+import { useResource } from '../../lib/useResource'
+import listStyles from '../List.module.css'
+import styles from './OrderDetailPage.module.css'
+
+const STATUS_ICONS: Record<OrderStatus, Icon> = {
+  PENDING: Clock,
+  CONFIRMED: CalendarCheck,
+  OUT_FOR_DELIVERY: Truck,
+  RESCHEDULED: ArrowCounterClockwise,
+  DELIVERED: Package,
+  FINALIZED: CheckCircle,
+  CANCELLED: XCircle,
+}
+
+/** Texto del botón para pasar al estado `to` desde `from`. */
+function actionLabel(from: OrderStatus, to: OrderStatus): string {
+  switch (to) {
+    case 'CONFIRMED':
+      return from === 'RESCHEDULED' ? 'Confirmar nueva entrega' : 'Confirmar pedido'
+    case 'OUT_FOR_DELIVERY':
+      return 'Salir a reparto'
+    case 'DELIVERED':
+      return 'Marcar entregado'
+    case 'RESCHEDULED':
+      return 'No se pudo entregar'
+    case 'CANCELLED':
+      return 'Cancelar pedido'
+    default:
+      return STATUS_LABELS[to]
+  }
+}
+
+/** Al confirmar sin entrega acordada se abre el formulario con el foco en la fecha. */
+const NEEDS_DELIVERY = 'Para confirmar el pedido, ingresa la fecha y la franja de entrega.'
+
+const bagsText = (bags: number) => (bags === 1 ? '1 bolsa' : `${formatInteger(bags)} bolsas`)
+
+function deliveryText(order: OrderDetail): string {
+  if (!order.delivery_date) return 'Sin fecha de entrega'
+  const window = formatWindow(order.window_from, order.window_to)
+  return window ? `${formatLongDate(order.delivery_date)}, ${window}` : formatLongDate(order.delivery_date)
+}
+
+export function OrderDetailPage() {
+  const { id = '' } = useParams()
+  const load = useCallback(() => getOrder(id), [id])
+  const order = useResource(load, id)
+  return (
+    <div className={listStyles.page}>
+      <PageHeader
+        title={
+          <span className={styles.titleRow}>
+            Pedido #{id}
+            {order.data && <StatusBadge status={order.data.status} />}
+          </span>
+        }
+        back={{ to: ordersListPath(), label: 'Pedidos' }}
+        actions={
+          order.data && order.data.editable_fields.includes('lines') ? (
+            <ButtonLink to={`/pedidos/${id}/editar`} variant="secondary">
+              <PencilSimple aria-hidden="true" />
+              Editar pedido
+            </ButtonLink>
+          ) : undefined
+        }
+      />
+      <Flash resetKey={order.data} />
+      <LoadState resource={order}>{(data) => <Detail order={data} onChange={order.setData} />}</LoadState>
+    </div>
+  )
+}
+
+type Pending = OrderStatus | null
+
+function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: OrderDetail) => void }) {
+  const navigate = useNavigate()
+  const [pending, setPending] = useState<Pending>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [problem, setProblem] = useState('')
+  const actionsHeading = useRef<HTMLHeadingElement>(null)
+
+  const transitions = order.allowed_transitions
+  const forward = transitions.filter((status) => status !== 'CANCELLED')
+  const [primary, ...secondary] = forward
+  const canCancel = transitions.includes('CANCELLED')
+  const hasDelivery = Boolean(order.delivery_date && order.window_from && order.window_to)
+  const paymentLocked = order.status === 'CANCELLED' || order.status === 'FINALIZED'
+  const editPath = `/pedidos/${order.id}/editar`
+
+  const afterAction = (updated: OrderDetail, text: string) => {
+    onChange(updated)
+    setMessage(text)
+    // El botón usado puede desaparecer: el foco vuelve al bloque de acciones.
+    requestAnimationFrame(() => actionsHeading.current?.focus())
+  }
+
+  const fail = (failure: unknown) => {
+    if (failure instanceof ApiError && failure.code === 'delivery_required') {
+      navigate(editPath, flash(NEEDS_DELIVERY, { focus: 'order-delivery_date' }))
+      return
+    }
+    setProblem(failure instanceof ApiError ? failure.message : 'No se pudo conectar con el servidor. Inténtalo de nuevo.')
+  }
+
+  const move = async (to: OrderStatus) => {
+    setPending(null)
+    setBusy(true)
+    setMessage('')
+    setProblem('')
+    try {
+      const updated = await transitionOrder(order.id, to)
+      const finalized = to === 'DELIVERED' && updated.status === 'FINALIZED'
+      afterAction(
+        updated,
+        finalized
+          ? 'El pedido quedó Entregado y, como ya estaba pagado, pasó a Finalizado.'
+          : `El pedido quedó ${STATUS_LABELS[updated.status]}.`,
+      )
+    } catch (failure) {
+      fail(failure)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Las transiciones que no se deshacen, o que requieren revisar algo, piden confirmación. */
+  const start = (to: OrderStatus) => {
+    if (to === 'CONFIRMED' && !hasDelivery) {
+      navigate(editPath, flash(NEEDS_DELIVERY, { focus: 'order-delivery_date' }))
+      return
+    }
+    if (to === 'CONFIRMED' || to === 'DELIVERED' || to === 'CANCELLED') setPending(to)
+    else void move(to)
+  }
+
+  const togglePaid = async (isPaid: boolean) => {
+    setBusy(true)
+    setMessage('')
+    setProblem('')
+    try {
+      const updated = await setOrderPaid(order.id, isPaid)
+      afterAction(
+        updated,
+        updated.status === 'FINALIZED' && order.status !== 'FINALIZED'
+          ? 'El pedido quedó pagado y, como ya estaba entregado, pasó a Finalizado.'
+          : isPaid
+            ? 'El pedido quedó marcado como pagado.'
+            : 'El pedido quedó sin pagar.',
+      )
+    } catch (failure) {
+      fail(failure)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className={styles.layout}>
+      <div className={styles.main}>
+        <section className={styles.card} aria-labelledby="order-actions">
+          <h2 id="order-actions" ref={actionsHeading} tabIndex={-1} className={styles.cardTitle}>
+            Estado y pago
+          </h2>
+          <p role="status" className={styles.muted}>
+            {message}
+          </p>
+          <p role="alert" className={styles.alert}>
+            {problem}
+          </p>
+
+          <label className={formStyles.checkbox}>
+            <input
+              type="checkbox"
+              checked={order.is_paid}
+              disabled={paymentLocked || busy}
+              aria-describedby={paymentLocked ? 'order-paid-hint' : undefined}
+              onChange={(event) => void togglePaid(event.target.checked)}
+            />
+            Pagado
+          </label>
+          {paymentLocked && (
+            <p id="order-paid-hint" className={formStyles.hint}>
+              El pedido está {STATUS_LABELS[order.status].toLowerCase()}: su pago ya no se puede cambiar.
+            </p>
+          )}
+
+          {forward.length === 0 && !canCancel ? (
+            <p className={styles.muted}>
+              {order.status === 'DELIVERED'
+                ? 'Entregado. Cuando quede pagado pasará solo a Finalizado.'
+                : `El pedido está ${STATUS_LABELS[order.status].toLowerCase()} y ya no cambia de estado.`}
+            </p>
+          ) : (
+            <div className={styles.actions}>
+              {primary && (
+                <Button busy={busy} onClick={() => start(primary)}>
+                  {actionLabel(order.status, primary)}
+                </Button>
+              )}
+              {secondary.map((status) => (
+                <Button key={status} variant="secondary" busy={busy} onClick={() => start(status)}>
+                  {actionLabel(order.status, status)}
+                </Button>
+              ))}
+              {order.editable_fields.includes('add_bags') && (
+                <ButtonLink to={editPath} variant="secondary">
+                  <Plus weight="bold" aria-hidden="true" />
+                  Agregar bolsas
+                </ButtonLink>
+              )}
+              {order.status === 'RESCHEDULED' && (
+                <ButtonLink to={editPath} variant="secondary">
+                  <PencilSimple aria-hidden="true" />
+                  Cambiar fecha y franja
+                </ButtonLink>
+              )}
+            </div>
+          )}
+
+          {canCancel && (
+            <div className={styles.danger}>
+              <Button
+                variant="danger"
+                busy={busy}
+                disabled={order.is_paid}
+                aria-describedby={order.is_paid ? 'order-cancel-hint' : undefined}
+                onClick={() => start('CANCELLED')}
+              >
+                <XCircle aria-hidden="true" />
+                Cancelar pedido
+              </Button>
+              {order.is_paid && (
+                <p id="order-cancel-hint" className={formStyles.hint}>
+                  El pedido está pagado: para cancelarlo, primero desmarca el pago.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className={styles.card} aria-labelledby="order-lines">
+          <h2 id="order-lines" className={styles.cardTitle}>
+            Productos · {bagsText(order.bags)}
+          </h2>
+          <ul className={styles.lines}>
+            {order.lines.map((line) => (
+              <li key={line.id} className={styles.lineRow}>
+                <span>
+                  {formatInteger(line.quantity)} × {line.product_label}{' '}
+                  <span className={styles.muted}>({formatCLP(line.unit_price)} c/u)</span>
+                </span>
+                <span>{formatCLP(line.line_total)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className={styles.amounts}>
+            <Amount label="Subtotal">{formatCLP(order.subtotal)}</Amount>
+            <Amount label="Despacho">{formatCLP(order.delivery_fee)}</Amount>
+            {order.adjustment !== 0 && <Amount label="Ajuste">{formatCLP(order.adjustment)}</Amount>}
+            <Amount label="Total" total>
+              {formatCLP(order.total)}
+            </Amount>
+          </dl>
+        </section>
+      </div>
+
+      <div className={styles.side}>
+        <section className={styles.card} aria-labelledby="order-delivery">
+          <h2 id="order-delivery" className={styles.cardTitle}>
+            Cliente y entrega
+          </h2>
+          <dl className={styles.facts}>
+            <div>
+              <dt>Cliente</dt>
+              <dd>
+                <Link to={`/clientes/${order.customer.id}`}>{order.customer.name}</Link>
+              </dd>
+            </div>
+            <div>
+              <dt>Celular</dt>
+              <dd>
+                <a href={`tel:${order.customer.phone}`}>{formatPhone(order.customer.phone)}</a>
+              </dd>
+            </div>
+            <div>
+              <dt>Dirección</dt>
+              <dd>
+                {order.address}, {communeLabel(order.commune)}
+              </dd>
+            </div>
+            <div>
+              <dt>Entrega</dt>
+              <dd>{deliveryText(order)}</dd>
+            </div>
+            {order.delivered_at && (
+              <div>
+                <dt>Entregado</dt>
+                <dd>
+                  <time dateTime={order.delivered_at}>{formatDateTime(order.delivered_at)}</time>
+                </dd>
+              </div>
+            )}
+          </dl>
+        </section>
+
+        <section className={styles.card} aria-labelledby="order-history">
+          <h2 id="order-history" className={styles.cardTitle}>
+            Historial
+          </h2>
+          <ol className={styles.timeline} aria-labelledby="order-history">
+            {order.events.map((event) => (
+              <HistoryItem key={event.id} event={event} />
+            ))}
+          </ol>
+        </section>
+      </div>
+
+      <ConfirmDialog
+        open={pending === 'CONFIRMED'}
+        title={`¿Confirmar el pedido #${order.id}?`}
+        confirmLabel={actionLabel(order.status, 'CONFIRMED')}
+        onConfirm={() => void move('CONFIRMED')}
+        onCancel={() => setPending(null)}
+      >
+        <p>
+          <strong>Revisa que haya stock</strong> para {bagsText(order.bags)}: el sistema aún no controla el inventario.
+        </p>
+        <p>Entrega acordada: {deliveryText(order)}.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={pending === 'DELIVERED'}
+        title={`¿Marcar el pedido #${order.id} como entregado?`}
+        confirmLabel="Marcar entregado"
+        onConfirm={() => void move('DELIVERED')}
+        onCancel={() => setPending(null)}
+      >
+        <p>Se guarda la fecha y hora de entrega, y el pedido ya no se puede editar ni volver atrás.</p>
+        {order.is_paid && <p>Como ya está pagado, quedará Finalizado.</p>}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={pending === 'CANCELLED'}
+        tone="danger"
+        title={`¿Cancelar el pedido #${order.id}?`}
+        confirmLabel="Cancelar pedido"
+        cancelLabel="No cancelar"
+        onConfirm={() => void move('CANCELLED')}
+        onCancel={() => setPending(null)}
+      >
+        <p>Cancelado es un estado final: el pedido se conserva en el historial, pero ya no se puede retomar.</p>
+      </ConfirmDialog>
+    </div>
+  )
+}
+
+function Amount({ label, total = false, children }: { label: string; total?: boolean; children: ReactNode }) {
+  return (
+    <div className={`${styles.amountRow} ${total ? styles.totalRow : ''}`}>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+function eventText(event: OrderEvent): { title: string; detail?: string; icon: Icon } {
+  if (event.kind === 'BAGS_ADDED') {
+    const bags = event.detail.bags ?? 0
+    const lines = (event.detail.lines ?? [])
+      .map((line) =>
+        line.added === line.quantity
+          ? `${formatInteger(line.added)} × ${line.product} (nuevo)`
+          : `+${formatInteger(line.added)} ${line.product} (ahora ${formatInteger(line.quantity)})`,
+      )
+      .join('; ')
+    return { title: `${bags === 1 ? 'Se agregó' : 'Se agregaron'} ${bagsText(bags)} en reparto`, detail: lines || undefined, icon: Plus }
+  }
+  const to = event.to_status
+  if (!to) return { title: 'Cambio de estado', icon: Clock }
+  if (!event.from_status) return { title: `Pedido registrado como ${STATUS_LABELS[to]}`, icon: STATUS_ICONS[to] }
+  return { title: `De ${STATUS_LABELS[event.from_status]} a ${STATUS_LABELS[to]}`, icon: STATUS_ICONS[to] }
+}
+
+function HistoryItem({ event }: { event: OrderEvent }) {
+  const { title, detail, icon: EventIcon } = eventText(event)
+  return (
+    <li className={styles.event}>
+      <span className={styles.eventIcon}>
+        <EventIcon weight="bold" aria-hidden="true" />
+      </span>
+      <div className={styles.eventBody}>
+        <span className={styles.eventTitle}>{title}</span>
+        {detail && <span className={styles.muted}>{detail}</span>}
+        <time className={styles.eventTime} dateTime={event.created_at}>
+          {formatDateTime(event.created_at)}
+        </time>
+      </div>
+    </li>
+  )
+}

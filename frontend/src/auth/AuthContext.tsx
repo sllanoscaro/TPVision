@@ -76,6 +76,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void load()
   }, [load])
 
+  // Si una llamada de negocio responde 401/403, se comprueba la sesión (y se
+  // muestra el ingreso si expiró o si la cuenta perdió el acceso).
+  useEffect(() => {
+    api.setUnauthorizedHandler(() => void revalidate())
+    return () => api.setUnauthorizedHandler(() => undefined)
+  }, [revalidate])
+
   // Al volver a la pestaña se comprueba que la sesión siga vigente.
   useEffect(() => {
     const onVisible = () => {

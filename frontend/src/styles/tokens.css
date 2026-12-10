@@ -10,6 +10,10 @@
   --color-bg: #17130f;
   --color-surface: #231d18;
   --color-border: #3a3129;
+  /* Borde de campos y controles: contraste ≥ 3:1 con fondo y tarjeta. */
+  --color-border-strong: #8a7d70;
+  /* Velo detrás de los diálogos modales. */
+  --color-scrim: rgb(10 8 6 / 0.72);
   --color-text: #f7f2ec;
   --color-text-muted: #c0b5a9;
   --color-primary: #fb923c;
@@ -17,6 +21,13 @@
   --color-primary-soft: rgb(251 146 60 / 0.14);
   --color-danger: #fca5a5;
   --color-danger-soft: rgb(252 165 165 / 0.1);
+  /* Estados (insignias, avisos). Siempre acompañados de icono y texto. */
+  --color-success: #86efac;
+  --color-success-soft: rgb(134 239 172 / 0.12);
+  --color-info: #93c5fd;
+  --color-info-soft: rgb(147 197 253 / 0.12);
+  --color-warning: #fcd34d;
+  --color-warning-soft: rgb(252 211 77 / 0.12);
 
   /* Tipografía (Outfit empaquetada con la app) */
   --font-sans: 'Outfit Variable', system-ui, sans-serif;
@@ -63,4 +74,8 @@
   --z-header: 10;
   --z-bottom-nav: 10;
   --z-skip-link: 100;
+
+  /* Formularios y diálogos */
+  --field-max: 36rem;
+  --dialog-max: 32rem;
 }

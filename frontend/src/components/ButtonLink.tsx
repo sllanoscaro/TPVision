@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
 import type { LinkProps } from 'react-router'
-import styles from './ButtonLink.module.css'
+import styles from './Button.module.css'
 
-type Props = LinkProps & { variant?: 'primary' | 'secondary' }
+type Props = LinkProps & { variant?: 'primary' | 'secondary' | 'ghost' }
 
 /** Enlace a otra sección con forma de botón (nunca texto subrayado). */
 export function ButtonLink({ variant = 'primary', className, ...props }: Props) {

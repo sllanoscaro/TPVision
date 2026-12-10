@@ -31,7 +31,7 @@ export function getCsrfToken(): string {
   return match ? decodeURIComponent(match[1]) : ''
 }
 
-async function request(url: string, init: RequestInit = {}): Promise<Response> {
+export async function request(url: string, init: RequestInit = {}): Promise<Response> {
   let response: Response
   try {
     response = await fetch(url, {
@@ -96,4 +96,116 @@ export function startGoogleLogin(): void {
   }
   document.body.append(form)
   form.submit()
+}
+
+// --- API de negocio (JSON) ----------------------------------------------------
+
+/** Errores por campo. Las líneas de un pedido usan rutas como "lines.0.quantity". */
+export type FieldErrors = Record<string, string[]>
+
+/** Clave de los errores que no pertenecen a un campo (por ejemplo, un 409). */
+export const FORM_ERRORS = '_form'
+
+/** El backend rechazó la solicitud (400, 404, 409...). */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code?: string
+  readonly fieldErrors: FieldErrors
+  /** Cuerpo de la respuesta, para datos extra (por ejemplo `duplicate_of`). */
+  readonly body: unknown
+
+  constructor(status: number, message: string, options: { code?: string; fieldErrors?: FieldErrors; body?: unknown } = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = options.code
+    this.fieldErrors = options.fieldErrors ?? {}
+    this.body = options.body
+  }
+}
+
+const GENERIC_ERROR = 'No se pudo completar la acción. Revisa los datos e inténtalo de nuevo.'
+
+/**
+ * Aplana los errores de DRF a rutas de campo:
+ * `{"lines": {"0": {"quantity": ["…"]}}}` → `{"lines.0.quantity": ["…"]}`.
+ * `non_field_errors` y `detail` quedan bajo FORM_ERRORS (o bajo el campo padre).
+ */
+export function flattenErrors(body: unknown, prefix = ''): FieldErrors {
+  const errors: FieldErrors = {}
+  const add = (key: string, messages: string[]) => {
+    errors[key] = [...(errors[key] ?? []), ...messages]
+  }
+  if (typeof body === 'string') {
+    add(prefix || FORM_ERRORS, [body])
+  } else if (Array.isArray(body)) {
+    if (body.every((item) => typeof item === 'string')) {
+      add(prefix || FORM_ERRORS, body as string[])
+    } else {
+      body.forEach((item, index) => Object.assign(errors, flattenErrors(item, prefix ? `${prefix}.${index}` : String(index))))
+    }
+  } else if (body && typeof body === 'object') {
+    for (const [key, value] of Object.entries(body)) {
+      if (key === 'code' || key === 'duplicate_of') continue
+      const general = key === 'non_field_errors' || key === 'detail'
+      const path = general ? prefix || FORM_ERRORS : prefix ? `${prefix}.${key}` : key
+      for (const [field, messages] of Object.entries(flattenErrors(value, path))) add(field, messages)
+    }
+  }
+  return errors
+}
+
+let onUnauthorized: () => void = () => undefined
+
+/** La sesión registra aquí cómo reaccionar si el backend responde 401 o 403. */
+export function setUnauthorizedHandler(handler: () => void): void {
+  onUnauthorized = handler
+}
+
+type JsonInit = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown }
+
+/** Solicitud JSON al backend. Envía el token CSRF en toda escritura. */
+export async function apiRequest<T>(url: string, { method = 'GET', body }: JsonInit = {}): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (method !== 'GET') headers['X-CSRFToken'] = getCsrfToken()
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const response = await request(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (response.status === 204) return undefined as T
+  const data: unknown = await response.json().catch(() => null)
+  if (response.ok) return data as T
+
+  if (response.status === 401 || response.status === 403) {
+    onUnauthorized()
+    throw new ApiError(response.status, 'Tu sesión no está activa. Vuelve a ingresar.')
+  }
+  const fieldErrors = flattenErrors(data)
+  const record = (data ?? {}) as { detail?: unknown; code?: unknown }
+  const message =
+    typeof record.detail === 'string'
+      ? record.detail
+      : response.status === 404
+        ? 'No se encontró lo que buscas. Puede que se haya eliminado.'
+        : GENERIC_ERROR
+  return Promise.reject(
+    new ApiError(response.status, message, {
+      code: typeof record.code === 'string' ? record.code : undefined,
+      fieldErrors,
+      body: data,
+    }),
+  )
+}
+
+/** Arma "?a=1&b=2" omitiendo los valores vacíos. */
+export function query(params: Record<string, string | number | boolean | null | undefined>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '' || value === false) continue
+    search.set(key, value === true ? '1' : String(value))
+  }
+  const text = search.toString()
+  return text ? `?${text}` : ''
 }
