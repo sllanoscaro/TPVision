@@ -122,9 +122,9 @@ docker compose exec backend uv run pytest
 # Frontend: Vitest + Testing Library
 docker compose exec frontend npm test
 
-# Verificar los artefactos de OpenSpec: el change en curso, o todo (specs y changes activos)
-openspec validate clientes-y-pedidos --strict
+# Verificar los artefactos de OpenSpec: todo (specs y changes activos), o un change en curso
 openspec validate --all --strict
+openspec validate <nombre-del-change> --strict
 ```
 
 El frontend también puede probarse y compilarse fuera de Docker, desde `frontend/`, con `npm install`, `npm test` y `npm run build`.
