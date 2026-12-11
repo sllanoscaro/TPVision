@@ -1,7 +1,10 @@
-import { FloppyDisk, Plus, Prohibit, Trash, UserCheck } from '@phosphor-icons/react'
-import { useCallback, useState } from 'react'
+import { FloppyDisk, MapPin, Plus, Prohibit, Trash, UserCheck } from '@phosphor-icons/react'
+import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { AddressPreview } from '../../components/AddressPreview'
+import { CONFIRM_REQUIRED, currentDecision, locationInput } from '../../lib/locationDecision'
+import type { LocationDecision } from '../../lib/locationDecision'
 import { Button } from '../../components/Button'
 import { ButtonLink } from '../../components/ButtonLink'
 import { ConfirmDialog } from '../../components/Dialog'
@@ -40,6 +43,8 @@ type Values = {
   weekday_to: string
   weekend_from: string
   weekend_to: string
+  /** Ubicación confirmada o pendiente de la dirección escrita (ver AddressPreview). */
+  location: LocationDecision | null
 }
 
 const FIELDS: (keyof Values)[] = [
@@ -47,6 +52,7 @@ const FIELDS: (keyof Values)[] = [
   'phone',
   'address',
   'commune',
+  'location',
   'weekday_from',
   'weekday_to',
   'weekend_from',
@@ -57,6 +63,26 @@ const fieldId = (name: string) => `customer-${name}`
 
 const INCOMPLETE_WINDOW = 'Ingresa la hora de inicio y la de término, o deja ambas vacías.'
 const INVALID_WINDOW = 'La franja no es válida: la hora de inicio debe ser anterior a la de término.'
+
+/** La dirección es nueva o cambió: hay que ubicarla antes de guardar. */
+function needsLocation(values: Values, customer?: Customer): boolean {
+  return !customer || values.address.trim() !== customer.address || values.commune !== customer.commune
+}
+
+function makeValidate(customer?: Customer) {
+  return (values: Values): FieldErrors => {
+    const errors = validate(values)
+    if (
+      values.address.trim() &&
+      values.commune &&
+      needsLocation(values, customer) &&
+      !currentDecision(values.location, values.address, values.commune)
+    ) {
+      errors.location = [CONFIRM_REQUIRED]
+    }
+    return errors
+  }
+}
 
 function validate(values: Values): FieldErrors {
   const errors: FieldErrors = {}
@@ -87,12 +113,15 @@ function toValues(customer?: Customer): Values {
     weekday_to: time(customer?.weekday_to ?? null),
     weekend_from: time(customer?.weekend_from ?? null),
     weekend_to: time(customer?.weekend_to ?? null),
+    location: null,
   }
 }
 
 function toInput(values: Values): CustomerInput {
   const orNull = (value: string) => value || null
+  const decision = currentDecision(values.location, values.address, values.commune)
   return {
+    ...(decision ? locationInput(decision) : {}),
     name: values.name.trim(),
     phone: values.phone.trim(),
     address: values.address.trim(),
@@ -126,6 +155,11 @@ function EditCustomerPage({ id }: { id: string }) {
           <>
             {data?.name ?? 'Cliente'}
             {data && !data.is_active && <Tag>Desactivado</Tag>}
+            {data?.location_status === 'PENDING' && (
+              <Tag tone="warning" icon={MapPin}>
+                Ubicación pendiente
+              </Tag>
+            )}
           </>
         }
         back={{ to: '/clientes', label: 'Clientes' }}
@@ -148,7 +182,8 @@ function EditCustomerPage({ id }: { id: string }) {
 
 function CustomerForm({ customer }: { customer?: Customer }) {
   const navigate = useNavigate()
-  const form = useForm<Values>(() => toValues(customer), validate)
+  const validateForm = useMemo(() => makeValidate(customer), [customer])
+  const form = useForm<Values>(() => toValues(customer), validateForm)
   const [saving, setSaving] = useState(false)
   const [duplicate, setDuplicate] = useState<DuplicateOf | null>(null)
   const [reactivating, setReactivating] = useState(false)
@@ -172,9 +207,9 @@ function CustomerForm({ customer }: { customer?: Customer }) {
       if (failure instanceof ApiError) {
         const body = failure.body as { duplicate_of?: DuplicateOf } | null
         setDuplicate(body?.duplicate_of ?? null)
-        form.setServerErrors(
-          Object.keys(failure.fieldErrors).length ? failure.fieldErrors : { [FORM_ERRORS]: [failure.message] },
-        )
+        const { location_token: locationErrors, ...fieldErrors } = failure.fieldErrors
+        if (locationErrors) fieldErrors.location = locationErrors
+        form.setServerErrors(Object.keys(fieldErrors).length ? fieldErrors : { [FORM_ERRORS]: [failure.message] })
       } else {
         form.setServerErrors({ [FORM_ERRORS]: ['No se pudo conectar con el servidor. Inténtalo de nuevo.'] })
       }
@@ -207,7 +242,7 @@ function CustomerForm({ customer }: { customer?: Customer }) {
     </Field>
   )
 
-  const timeField = (name: keyof Values, label: string, related: string[]) => (
+  const timeField = (name: `${'weekday' | 'weekend'}_${'from' | 'to'}`, label: string, related: string[]) => (
     <Field id={fieldId(name)} name={name} label={label} error={error(name)}>
       {(control) => (
         <input
@@ -321,6 +356,17 @@ function CustomerForm({ customer }: { customer?: Customer }) {
             </p>
           )}
         </fieldset>
+        <AddressPreview
+          id={fieldId('location')}
+          addressInputId={fieldId('address')}
+          address={values.address}
+          commune={values.commune}
+          decision={values.location}
+          onDecision={(decision) => setValue('location', decision)}
+          required={needsLocation(values, customer)}
+          saved={customer}
+          error={error('location')}
+        />
       </fieldset>
 
       <fieldset className={formStyles.fieldset}>

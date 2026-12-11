@@ -1,0 +1,80 @@
+.preview {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.status {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: 100%;
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+}
+
+.card:focus-visible,
+.status:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.problem {
+  border-color: var(--color-warning);
+}
+
+.cardTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.formatted {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.cardTitle svg,
+.ok svg,
+.pending svg,
+.error svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.ok,
+.pending,
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.ok {
+  color: var(--color-success);
+}
+
+.pending {
+  color: var(--color-warning);
+}
+
+.error {
+  color: var(--color-danger);
+}

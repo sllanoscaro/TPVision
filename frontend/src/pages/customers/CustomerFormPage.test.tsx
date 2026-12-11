@@ -6,11 +6,28 @@ import { currentPath, mockBackend, renderApp } from '../../test/renderApp'
 const writes = (backend: ReturnType<typeof mockBackend>) =>
   backend.requests.filter((request) => request.method !== 'GET' && request.url.startsWith('/api/'))
 
+const PREVIEW = {
+  formatted_address: 'Av. Alemania 0123, Temuco, Araucanía',
+  latitude: '-38.735912',
+  longitude: '-72.610123',
+  maps_url: 'https://www.google.com/maps/search/?api=1&query=-38.735912%2C-72.610123',
+  location_token: 'firmado',
+}
+
+/** Previsualización de Google simulada. */
+const GEO = { 'POST /api/geo/preview/': () => PREVIEW }
+
+async function confirmLocation(user: ReturnType<typeof renderApp>['user']) {
+  await user.click(screen.getByRole('button', { name: 'Previsualizar ubicación' }))
+  await user.click(await screen.findByRole('button', { name: 'Confirmar ubicación' }))
+}
+
 async function fillNewCustomer(user: ReturnType<typeof renderApp>['user']) {
   await user.type(await screen.findByRole('textbox', { name: 'Nombre' }), 'María José Pérez')
   await user.type(screen.getByRole('textbox', { name: 'Celular' }), '9 1234 5678')
   await user.type(screen.getByRole('textbox', { name: 'Dirección' }), 'Av. Alemania 0123')
   await user.click(screen.getByRole('radio', { name: 'Temuco' }))
+  await confirmLocation(user)
 }
 
 describe('registrar cliente', () => {
@@ -30,6 +47,7 @@ describe('registrar cliente', () => {
 
   it('registra el cliente y vuelve a la lista con un mensaje de éxito', async () => {
     const backend = mockBackend('authenticated', {
+      ...GEO,
       'POST /api/customers/': ({ body }) => [201, makeCustomer(body as object)],
       'GET /api/customers/': () => [makeCustomer()],
     })
@@ -43,7 +61,8 @@ describe('registrar cliente', () => {
 
     expect(await screen.findByText('María José Pérez quedó registrado.')).toBeInTheDocument()
     expect(currentPath()).toBe('/clientes')
-    expect(writes(backend)[0].body).toEqual({
+    expect(writes(backend).find((request) => request.url === '/api/customers/')?.body).toEqual({
+      location_token: 'firmado',
       name: 'María José Pérez',
       phone: '9 1234 5678',
       address: 'Av. Alemania 0123',
@@ -107,6 +126,7 @@ describe('registrar cliente', () => {
 
   it('muestra los errores del backend en sus campos', async () => {
     mockBackend('authenticated', {
+      ...GEO,
       'POST /api/customers/': () => [400, { commune: ['«OSORNO» no es una elección válida.'] }],
     })
     const { user } = renderApp('/clientes/nuevo')
@@ -120,6 +140,7 @@ describe('registrar cliente', () => {
 
   it('con un celular ya registrado, enlaza al cliente existente', async () => {
     mockBackend('authenticated', {
+      ...GEO,
       'POST /api/customers/': () => [
         400,
         {
@@ -142,6 +163,7 @@ describe('registrar cliente', () => {
   it('si el celular es de un cliente desactivado, ofrece reactivarlo', async () => {
     const juan = makeCustomer({ id: 7, name: 'Juan Soto', is_active: false })
     const backend = mockBackend('authenticated', {
+      ...GEO,
       'POST /api/customers/': () => [
         400,
         {
@@ -170,6 +192,7 @@ describe('editar cliente', () => {
 
   it('carga los datos, muestra sus pedidos recientes y guarda los cambios', async () => {
     const backend = mockBackend('authenticated', {
+      ...GEO,
       'GET /api/customers/1/': () => maria,
       'GET /api/orders/': () => [listItem(makeOrder({ id: 124, status: 'CONFIRMED', total: 47000 }))],
       'PATCH /api/customers/1/': ({ body }) => ({ ...maria, ...(body as object) }),
@@ -186,14 +209,16 @@ describe('editar cliente', () => {
 
     await user.clear(address)
     await user.type(address, 'Los Aromos 45')
+    await confirmLocation(user)
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     expect(await screen.findByText('Se guardaron los cambios de María José Pérez.')).toBeInTheDocument()
-    expect((writes(backend)[0].body as { address: string }).address).toBe('Los Aromos 45')
+    expect(writes(backend).at(-1)?.body).toMatchObject({ address: 'Los Aromos 45', location_token: 'firmado' })
   })
 
   it('desactivar pide confirmación', async () => {
     const backend = mockBackend('authenticated', {
+      ...GEO,
       'GET /api/customers/1/': () => maria,
       'GET /api/orders/': () => [],
       'PATCH /api/customers/1/': () => ({ ...maria, is_active: false }),
@@ -212,6 +237,7 @@ describe('editar cliente', () => {
 
   it('eliminar un cliente sin pedidos pide confirmación y vuelve a la lista', async () => {
     const backend = mockBackend('authenticated', {
+      ...GEO,
       'GET /api/customers/1/': () => maria,
       'GET /api/orders/': () => [],
       'DELETE /api/customers/1/': () => [204, null],
@@ -231,6 +257,7 @@ describe('editar cliente', () => {
 
   it('si el cliente tiene pedidos, no lo elimina y ofrece desactivarlo', async () => {
     const backend = mockBackend('authenticated', {
+      ...GEO,
       'GET /api/customers/1/': () => maria,
       'GET /api/orders/': () => [],
       'DELETE /api/customers/1/': () => [409, { detail: 'Este cliente tiene pedidos y no se puede eliminar.', code: 'has_orders' }],

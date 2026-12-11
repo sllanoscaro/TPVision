@@ -15,9 +15,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from customers.models import Customer
+from geo import location as geo_location
 from products.models import Product
 
 from .models import DeliverySettings, Order, OrderEvent, OrderEventKind, OrderLine, OrderStatus
+from .signals import order_changed
 
 S = OrderStatus
 
@@ -48,6 +50,7 @@ NEGATIVE_TOTAL = "El total no puede ser negativo: revisa el ajuste."
 INCOMPLETE_WINDOW = "Ingresa la hora de inicio y la de término de la franja."
 INVALID_WINDOW = "La franja no es válida: la hora de inicio debe ser anterior a la de término."
 INVALID_QUANTITY = "La cantidad debe ser un número entero de bolsas mayor que cero."
+ADDRESS_FIELDS = ("address", "commune")
 
 
 class LineInput(TypedDict):
@@ -127,6 +130,27 @@ def _validate_total(errors, subtotal: int, delivery_fee: int, adjustment: int) -
         _add(errors, "adjustment", NEGATIVE_TOTAL)
 
 
+def _resolve_location(
+    errors, *, token: str | None, pending: bool, address: str, commune: str
+) -> dict | None:
+    """Campos de ubicación de una dirección nueva o corregida.
+
+    Con `token`, la ubicación confirmada en la previsualización (debe ser de
+    esta misma dirección y comuna); con `pending`, ubicación pendiente. Sin
+    ninguno de los dos, un error en `location_token`.
+    """
+    if token:
+        try:
+            return geo_location.read_token(token, address=address, commune=commune).fields()
+        except geo_location.InvalidLocationToken as exc:
+            _add(errors, "location_token", exc.message)
+            return None
+    if pending:
+        return dict(geo_location.PENDING_FIELDS)
+    _add(errors, "location_token", geo_location.REQUIRED)
+    return None
+
+
 def _record_status(order: Order, from_status: str | None, to_status: str) -> None:
     OrderEvent.objects.create(
         order=order, kind=OrderEventKind.STATUS_CHANGE, from_status=from_status, to_status=to_status
@@ -144,6 +168,11 @@ def _finalize_if_done(order: Order) -> None:
     """Entregado y pagado pasa solo a Finalizado, sin importar qué ocurrió primero."""
     if order.status == S.DELIVERED and order.is_paid:
         _change_status(order, S.FINALIZED)
+
+
+def _emit(order: Order, fields: Iterable[str]) -> None:
+    """Avisa a otras apps (orders.signals) dentro de la transacción del pedido."""
+    order_changed.send(sender=Order, order=order, fields=frozenset(fields))
 
 
 def _lock(order_id: int) -> Order:
@@ -164,12 +193,15 @@ def create_order(
     window_to: time | None = None,
     delivery_fee: int | None = None,
     adjustment: int = 0,
+    location_token: str | None = None,
+    location_pending: bool = False,
 ) -> Order:
     """Crea un pedido Pendiente.
 
-    Copia la dirección y la comuna del cliente (salvo que se indiquen otras),
-    el precio vigente de cada producto y el cargo por despacho configurado
-    (salvo que se indique otro).
+    Copia la dirección, la comuna y la ubicación del cliente (salvo que se
+    indique otra dirección, que se ubica con `location_token` o queda con
+    `location_pending`), el precio vigente de cada producto y el cargo por
+    despacho configurado (salvo que se indique otro). No consulta a Google.
     """
     errors: dict[str, list[str]] = {}
     if customer is None:
@@ -182,14 +214,25 @@ def create_order(
         delivery_fee = DeliverySettings.load().delivery_fee
     subtotal = sum(line["quantity"] * line["product"].unit_price for line in lines)
     _validate_total(errors, subtotal, delivery_fee, adjustment)
+    location: dict | None = None
+    if customer is not None:
+        address = (address or customer.address).strip()
+        commune = commune or customer.commune
+        if location_token or (address, commune) != (customer.address, customer.commune):
+            location = _resolve_location(
+                errors, token=location_token, pending=location_pending, address=address, commune=commune
+            )
+        else:
+            location = customer.location_values()
     if errors:
         raise OrderValidationError(errors)
 
     with transaction.atomic():
         order = Order.objects.create(
             customer=customer,
-            address=address or customer.address,
-            commune=commune or customer.commune,
+            address=address,
+            commune=commune,
+            **location,
             delivery_date=delivery_date,
             window_from=window_from,
             window_to=window_to,
@@ -244,6 +287,7 @@ def transition(order_id: int, to_status: str) -> Order:
 
         _change_status(order, to_status, extra_fields)
         _finalize_if_done(order)
+        _emit(order, ["status", *extra_fields])
     return order
 
 
@@ -255,20 +299,34 @@ def set_paid(order_id: int, is_paid: bool) -> Order:
                 f"El pedido está {status_label(order.status)}: su pago ya no se puede cambiar.",
                 "payment_locked",
             )
-        if order.is_paid != is_paid:
-            order.is_paid = is_paid
-            order.save(update_fields=["is_paid"])
+        if order.is_paid == is_paid:
+            return order
+        order.is_paid = is_paid
+        order.save(update_fields=["is_paid"])
+        previous_status = order.status
         _finalize_if_done(order)
+        _emit(order, ["is_paid", *(["status"] if order.status != previous_status else [])])
     return order
 
 
 # --- Edición ---------------------------------------------------------------
 
 
-def update_order(order_id: int, changes: dict) -> Order:
+def update_order(
+    order_id: int,
+    changes: dict,
+    *,
+    location_token: str | None = None,
+    location_pending: bool = False,
+    update_customer_address: bool = False,
+) -> Order:
     """Edita el pedido según su estado.
 
     - Pendiente y Confirmado: líneas, dirección, comuna, entrega, cargo y ajuste.
+      Una dirección o comuna nueva exige `location_token` (previsualización
+      confirmada) o `location_pending`. Un token también corrige la ubicación
+      sin cambiar el texto. Con `update_customer_address`, el cliente toma la
+      misma dirección, comuna y ubicación; sus demás pedidos no cambian.
     - En reparto: solo agregar líneas o aumentar cantidades (queda en el historial).
     - Reprogramado: solo fecha y franja.
     - Desde Entregado: nada.
@@ -279,6 +337,8 @@ def update_order(order_id: int, changes: dict) -> Order:
         order = _lock(order_id)
         current = {line.product_id: line for line in order.lines.select_related("product")}
         new_lines: list[LineInput] | None = changes.get("lines")
+        if isinstance(changes.get("address"), str):
+            changes = {**changes, "address": changes["address"].strip()}
         changed = {
             field
             for field in SCALAR_FIELDS
@@ -288,8 +348,12 @@ def update_order(order_id: int, changes: dict) -> Order:
             {line["product"].pk: line["quantity"] for line in new_lines}
             != {pid: line.quantity for pid, line in current.items()}
         )
-        _check_editable(order, changed, lines_changed, current, new_lines)
-        if not changed and not lines_changed:
+        relocating = bool(location_token) or bool(changed & set(ADDRESS_FIELDS))
+        # Corregir la ubicación cuenta como cambiar la dirección.
+        _check_editable(
+            order, changed | ({"address"} if relocating else set()), lines_changed, current, new_lines
+        )
+        if not changed and not lines_changed and not relocating:
             return order
 
         values = {field: changes.get(field, getattr(order, field)) for field in SCALAR_FIELDS}
@@ -310,13 +374,29 @@ def update_order(order_id: int, changes: dict) -> Order:
             for line in lines
         )
         _validate_total(errors, subtotal, values["delivery_fee"], values["adjustment"])
+        location = None
+        if relocating:
+            location = _resolve_location(
+                errors,
+                token=location_token,
+                pending=location_pending,
+                address=values["address"],
+                commune=values["commune"],
+            )
         if errors:
             raise OrderValidationError(errors)
 
         for field in changed:
             setattr(order, field, values[field])
-        if changed:
-            order.save(update_fields=sorted(changed))
+        saved = set(changed)
+        if location is not None:
+            for field, value in location.items():
+                setattr(order, field, value)
+            saved |= set(location)
+            if update_customer_address:
+                _copy_address_to_customer(order)
+        if saved:
+            order.save(update_fields=sorted(saved))
         if lines_changed:
             added = _replace_lines(order, current, new_lines)
             if order.status == S.OUT_FOR_DELIVERY and added:
@@ -325,7 +405,19 @@ def update_order(order_id: int, changes: dict) -> Order:
                     kind=OrderEventKind.BAGS_ADDED,
                     detail={"lines": added, "bags": sum(item["added"] for item in added)},
                 )
+        _emit(order, saved | ({"lines"} if lines_changed else set()))
     return order
+
+
+def _copy_address_to_customer(order: Order) -> None:
+    """La dirección del pedido pasa a ser la habitual del cliente. Los demás
+    pedidos conservan la suya: copiaron la dirección al crearse."""
+    customer = Customer.objects.select_for_update().get(pk=order.customer_id)
+    customer.address = order.address
+    customer.commune = order.commune
+    for field, value in order.location_values().items():
+        setattr(customer, field, value)
+    customer.save(update_fields=["address", "commune", *order.location_values(), "updated_at"])
 
 
 def _check_editable(order, changed, lines_changed, current, new_lines) -> None:

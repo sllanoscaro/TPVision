@@ -129,6 +129,7 @@ order_stops(origin, stops, dist) -> [stop]
 - El desempate por `order_id` hace que el resultado sea determinista, como pide la spec.
 - Las franjas que se solapan (de 10:00 a 13:00 y de 11:00 a 14:00) se ordenan por su hora de inicio. No se fusionan.
 - **Aviso de franja al reordenar:** una parada lleva el aviso si hay una parada anterior con `window_from` posterior al suyo. Es una comparación de posiciones, sin tiempos estimados.
+- **Sin respuesta de Google al ordenar:** `dist` usa la distancia en línea recta entre las coordenadas para los tramos que no están en caché. La ruta se genera igual, con el mismo agrupamiento por franja, y sus km quedan pendientes hasta que Google responda.
 
 ### 7. Integración con pedidos mediante señales
 
@@ -172,7 +173,7 @@ Todo queda bajo `/api/`, con el permiso por defecto y errores en español (400 p
 | `GET/POST /api/vehicles/`, `GET/PATCH/DELETE /api/vehicles/{id}/` | `DELETE` responde 409 si el vehículo se usó en rutas. |
 | `GET/PUT /api/settings/dispatch/` | Origen (con `location_token`) y precio del diésel. |
 | `GET /api/routes/` | Lista con fecha, estado, vehículo, paradas, km, costo, cobrado y diferencia. |
-| `POST /api/routes/` | `{date}`. Genera la ruta, o responde 409 con el id de la que ya existe. |
+| `POST /api/routes/` | `{date}`. Genera la ruta, o responde 409 `route_exists` con la fecha de la que ya existe; el frontend abre esa ruta. |
 | `GET /api/routes/{date}/` | Detalle: paradas, carga, vehículo sugerido, km, costo, avisos (`window_warning` por parada, `over_capacity`, pedidos fuera de la ruta y pedidos sin ubicación). Recalcula los km pendientes. |
 | `PATCH /api/routes/{date}/` | `{vehicle}` o `{stop_order: [order_id…]}` (solo en `DRAFT`). |
 | `POST /api/routes/{date}/stops/` · `DELETE /api/routes/{date}/stops/{order_id}/` | Agregar al final o quitar una parada (solo en `DRAFT`). |
@@ -273,7 +274,7 @@ En pantallas de 768 px o más, la lista de rutas pasa a ser una tabla con las mi
 
 **Configuración (`/rutas/configuracion`)**
 
-Tiene tres bloques (`fieldset`): Origen (con previsualización), Precio del diésel (`inputmode="numeric"`) y Vehículos (lista de tarjetas con alta y edición en un `<dialog>`, igual que el catálogo de Inventario). Si falta el origen o el precio, la página Rutas muestra un estado vacío con un enlace a la configuración, en lugar del botón de generar ruta.
+Tiene tres bloques, cada uno una sección con título y su propio formulario: Origen (con previsualización), Precio del diésel (`inputmode="numeric"`) y Vehículos (lista de tarjetas con alta y edición en un `<dialog>`, igual que el catálogo de Inventario). Si falta el origen o el precio, la página Rutas muestra un estado vacío con un enlace a la configuración, en lugar del botón de generar ruta.
 
 **Iconos Phosphor:** `MapTrifold` (sección y abrir ruta), `MapPin` (ubicación), `Truck` (vehículo), `GasPump` (costo), `ArrowUp`/`ArrowDown` (reordenar), `Warning` (avisos), `ArrowSquareOut` (enlace externo).
 

@@ -145,7 +145,7 @@ def test_cliente_desactivado(api, customer, pellet):
 def test_editar_cliente_no_cambia_pedidos_existentes(api, create, customer):
     order = create()
 
-    api.patch(f"/api/customers/{customer.pk}/", {"address": "Nueva 999", "commune": "PLC"}, format="json")
+    api.patch(f"/api/customers/{customer.pk}/", {"address": "Nueva 999", "commune": "PLC", "location_pending": True}, format="json")
 
     assert api.get(detail(order["id"])).json()["address"] == "Av. Alemania 0123"
     assert create()["address"] == "Nueva 999"

@@ -20,6 +20,7 @@ from .serializers import (
 
 
 ORDERING = (F("delivery_date").asc(nulls_last=True), "-created_at", "-id")
+LOCATION_OPTIONS = ("location_token", "location_pending", "update_customer_address")
 
 
 def parse_date(params, name: str) -> date | None:
@@ -104,15 +105,17 @@ class OrderViewSet(
         return Response(OrderDetailSerializer(order).data, status=response_status)
 
     def create(self, request):
-        data = validate(OrderWriteSerializer(data=request.data))
+        data = dict(validate(OrderWriteSerializer(data=request.data)))
+        data.pop("update_customer_address", None)
         order = services.create_order(**data)
         return self.detail_response(order.pk, status.HTTP_201_CREATED)
 
     def partial_update(self, request, pk=None):
         order = self.get_object()
-        data = validate(OrderWriteSerializer(order, data=request.data, partial=True))
+        data = dict(validate(OrderWriteSerializer(order, data=request.data, partial=True)))
+        options = {key: data.pop(key) for key in LOCATION_OPTIONS if key in data}
         changes = {key: value for key, value in data.items() if key != "customer"}
-        services.update_order(order.pk, changes)
+        services.update_order(order.pk, changes, **options)
         return self.detail_response(order.pk)
 
     @action(detail=True, methods=["post"])

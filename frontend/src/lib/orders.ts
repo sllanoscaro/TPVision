@@ -1,6 +1,7 @@
 import { apiRequest, query } from './api'
 import type { Commune, Customer } from './customers'
 import type { UsualSchedule } from './delivery'
+import type { LocationInput, Located } from './geo'
 
 export type OrderStatus =
   | 'PENDING'
@@ -60,7 +61,7 @@ export function toOrderCustomer(customer: Customer): OrderCustomer {
   }
 }
 
-export type Order = {
+export type Order = Located & {
   id: number
   customer: OrderCustomer
   address: string
@@ -113,7 +114,10 @@ export type OrderInput = {
   window_to: string | null
   delivery_fee: number
   adjustment: number
-}
+} & LocationInput
+
+/** Al editar: la ubicación nueva pasa también a ser la dirección habitual del cliente. */
+export type OrderChanges = Partial<Omit<OrderInput, 'customer'>> & { update_customer_address?: true }
 
 export type OrderFilters = { status?: OrderStatus[]; from?: string; to?: string; customer?: number }
 
@@ -139,7 +143,7 @@ export function createOrder(input: OrderInput) {
   return apiRequest<OrderDetail>(URL, { method: 'POST', body: input })
 }
 
-export function updateOrder(id: number, changes: Partial<Omit<OrderInput, 'customer'>>) {
+export function updateOrder(id: number, changes: OrderChanges) {
   return apiRequest<OrderDetail>(`${URL}${id}/`, { method: 'PATCH', body: changes })
 }
 

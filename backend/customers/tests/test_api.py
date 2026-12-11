@@ -12,6 +12,7 @@ VALID = {
     "phone": "9 1234 5678",
     "address": "Av. Alemania 0123",
     "commune": "TEMUCO",
+    "location_pending": True,
 }
 
 
@@ -195,7 +196,7 @@ def test_editar_todos_los_datos(api, make_customer):
 
     response = api.patch(
         detail(customer.pk),
-        {"name": "Ana Rojas", "address": "Los Aromos 45", "commune": "PLC", "is_active": False},
+        {"name": "Ana Rojas", "address": "Los Aromos 45", "commune": "PLC", "is_active": False, "location_pending": True},
         format="json",
     )
 

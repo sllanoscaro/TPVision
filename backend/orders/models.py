@@ -3,6 +3,7 @@ from django.db.models import F, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
 from customers.models import Commune, Customer, window_is_valid
+from geo.models import Located, location_is_consistent
 from products.models import Product
 
 
@@ -25,9 +26,10 @@ class OrderQuerySet(models.QuerySet):
         ).annotate(total=F("subtotal") + F("delivery_fee") + F("adjustment"))
 
 
-class Order(models.Model):
+class Order(Located):
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="orders")
-    # Copiadas del cliente al crear el pedido; se pueden cambiar solo para este pedido.
+    # Copiadas del cliente al crear el pedido, junto con su ubicación; se pueden
+    # cambiar solo para este pedido.
     address = models.CharField("dirección", max_length=200)
     commune = models.CharField("comuna", max_length=10, choices=Commune.choices)
     delivery_date = models.DateField(null=True, blank=True)
@@ -50,6 +52,7 @@ class Order(models.Model):
             models.CheckConstraint(condition=Q(commune__in=Commune.values), name="order_commune_valid"),
             models.CheckConstraint(condition=Q(status__in=OrderStatus.values), name="order_status_valid"),
             models.CheckConstraint(condition=window_is_valid("window"), name="order_window_valid"),
+            models.CheckConstraint(condition=location_is_consistent(), name="order_location_consistent"),
         ]
 
     def __str__(self) -> str:

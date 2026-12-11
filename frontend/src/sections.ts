@@ -17,7 +17,7 @@ export const SECTIONS: Section[] = [
   { path: '/clientes', label: 'Clientes', icon: Users, inBottomNav: true, implemented: true },
   // Por ahora solo el catálogo de productos; el stock llega con REQ-02.
   { path: '/inventario', label: 'Inventario', icon: Package, inBottomNav: true, implemented: true },
-  { path: '/rutas', label: 'Rutas', icon: MapTrifold, inBottomNav: true, implemented: false },
+  { path: '/rutas', label: 'Rutas', icon: MapTrifold, inBottomNav: true, implemented: true },
   // En pantallas angostas se abre desde Inicio.
   { path: '/proyeccion', label: 'Proyección', icon: ChartLineUp, inBottomNav: false, implemented: false },
 ]

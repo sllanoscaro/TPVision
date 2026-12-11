@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from geo.location import location_fields
+
 from .models import Customer
 from .normalization import InvalidMobileError, normalize_cl_mobile
 
@@ -32,6 +34,10 @@ class CustomerSerializer(serializers.ModelSerializer):
     # Campo explícito: el celular se valida y se normaliza antes de comprobar
     # si ya existe (DRF compararía el texto tal como se escribió).
     phone = serializers.CharField(max_length=30)
+    # Ubicación de la dirección habitual: el token de una previsualización
+    # confirmada (POST /api/geo/preview/) o guardarla con ubicación pendiente.
+    location_token = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    location_pending = serializers.BooleanField(required=False, default=False, write_only=True)
 
     class Meta:
         model = Customer
@@ -46,10 +52,24 @@ class CustomerSerializer(serializers.ModelSerializer):
             "weekend_from",
             "weekend_to",
             "is_active",
+            "latitude",
+            "longitude",
+            "formatted_address",
+            "location_status",
+            "location_token",
+            "location_pending",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "latitude",
+            "longitude",
+            "formatted_address",
+            "location_status",
+            "created_at",
+            "updated_at",
+        ]
 
     def validate_phone(self, value: str) -> str:
         try:
@@ -77,4 +97,22 @@ class CustomerSerializer(serializers.ModelSerializer):
             validate_window(errors, prefix, start, end)
         if errors:
             raise serializers.ValidationError(errors)
+        attrs.update(self._location(attrs))
         return attrs
+
+    def _location(self, attrs) -> dict:
+        """Ubicación a guardar: se exige solo si cambia la dirección o la comuna.
+
+        Un token válido se aplica aunque la dirección no cambie (por ejemplo,
+        para ubicar a un cliente que había quedado con ubicación pendiente).
+        """
+        token = attrs.pop("location_token", "")
+        pending = attrs.pop("location_pending", False)
+        address = attrs.get("address", getattr(self.instance, "address", ""))
+        commune = attrs.get("commune", getattr(self.instance, "commune", ""))
+        changed = self.instance is None or (
+            address.strip() != self.instance.address or commune != self.instance.commune
+        )
+        if not token and not changed:
+            return {}
+        return location_fields(token=token, pending=pending, address=address, commune=commune)
