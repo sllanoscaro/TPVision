@@ -30,4 +30,10 @@ if (!HTMLDialogElement.prototype.showModal) {
     const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | null
     form.closest('dialog')?.close(submitter?.value ?? '')
   })
+  // Esc cierra el diálogo modal abierto más reciente, como en el navegador.
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    const open = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)
+    if (open && open.dispatchEvent(new Event('cancel', { cancelable: true }))) open.close()
+  })
 }

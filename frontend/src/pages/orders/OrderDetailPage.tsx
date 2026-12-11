@@ -7,6 +7,7 @@ import {
   PencilSimple,
   Plus,
   Truck,
+  Warning,
   WarningCircle,
   XCircle,
 } from '@phosphor-icons/react'
@@ -22,14 +23,15 @@ import formStyles from '../../components/Form.module.css'
 import { LoadState } from '../../components/LoadState'
 import { MapsLink } from '../../components/MapsLink'
 import { PageHeader } from '../../components/PageHeader'
+import { ShortageDialog } from '../../components/ShortageDialog'
 import { StatusBadge } from '../../components/StatusBadge'
 import { ApiError } from '../../lib/api'
 import { communeLabel, formatPhone } from '../../lib/customers'
 import { flash } from '../../lib/flash'
 import { formatCLP, formatDateTime, formatInteger, formatLongDate, formatWindow } from '../../lib/format'
 import { locationUrl } from '../../lib/maps'
-import { getOrder, setOrderPaid, STATUS_LABELS, transitionOrder } from '../../lib/orders'
-import type { OrderDetail, OrderEvent, OrderStatus } from '../../lib/orders'
+import { getOrder, readShortages, setOrderPaid, STATUS_LABELS, transitionOrder } from '../../lib/orders'
+import type { OrderDetail, OrderEvent, OrderStatus, Shortage } from '../../lib/orders'
 import { ordersListPath } from '../../lib/ordersList'
 import { useResource } from '../../lib/useResource'
 import listStyles from '../List.module.css'
@@ -111,6 +113,8 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [problem, setProblem] = useState('')
+  /** Faltantes de un intento de confirmar sin stock suficiente. */
+  const [shortages, setShortages] = useState<Shortage[] | null>(null)
   const actionsHeading = useRef<HTMLHeadingElement>(null)
 
   const transitions = order.allowed_transitions
@@ -129,6 +133,11 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
   }
 
   const fail = (failure: unknown) => {
+    const missing = readShortages(failure)
+    if (missing) {
+      setShortages(missing)
+      return
+    }
     if (failure instanceof ApiError && failure.code === 'delivery_required') {
       navigate(editPath, flash(NEEDS_DELIVERY, { focus: 'order-delivery_date' }))
       return
@@ -136,19 +145,23 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
     setProblem(failure instanceof ApiError ? failure.message : 'No se pudo conectar con el servidor. Inténtalo de nuevo.')
   }
 
-  const move = async (to: OrderStatus) => {
+  const move = async (to: OrderStatus, allowShortage = false) => {
     setPending(null)
+    setShortages(null)
     setBusy(true)
     setMessage('')
     setProblem('')
     try {
-      const updated = await transitionOrder(order.id, to)
+      const updated = await transitionOrder(order.id, to, { allowShortage })
       const finalized = to === 'DELIVERED' && updated.status === 'FINALIZED'
+      const short = allowShortage && updated.events.at(-1)?.kind === 'STOCK_SHORTAGE'
       afterAction(
         updated,
         finalized
           ? 'El pedido quedó Entregado y, como ya estaba pagado, pasó a Finalizado.'
-          : `El pedido quedó ${STATUS_LABELS[updated.status]}.`,
+          : short
+            ? `El pedido quedó ${STATUS_LABELS[updated.status]} con stock insuficiente: el historial registra el faltante.`
+            : `El pedido quedó ${STATUS_LABELS[updated.status]}.`,
       )
     } catch (failure) {
       fail(failure)
@@ -360,10 +373,18 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
         onCancel={() => setPending(null)}
       >
         <p>
-          <strong>Revisa que haya stock</strong> para {bagsText(order.bags)}: el sistema aún no controla el inventario.
+          {order.status === 'RESCHEDULED'
+            ? `Sus ${bagsText(order.bags)} siguen reservadas del stock.`
+            : `Se reservarán ${bagsText(order.bags)} del stock.`}
         </p>
         <p>Entrega acordada: {deliveryText(order)}.</p>
       </ConfirmDialog>
+      <ShortageDialog
+        shortages={shortages}
+        action="confirm"
+        onProceed={() => void move('CONFIRMED', true)}
+        onCancel={() => setShortages(null)}
+      />
       <ConfirmDialog
         open={pending === 'DELIVERED'}
         title={`¿Marcar el pedido #${order.id} como entregado?`}
@@ -419,7 +440,22 @@ function Amount({ label, total = false, children }: { label: string; total?: boo
   )
 }
 
+/** "8 bolsas de Pellet Sur 15 kg y 1 bolsa de Pellet Andes 18 kg" */
+function shortageList(shortages: Shortage[]): string {
+  const items = shortages.map((item) => `${bagsText(item.missing)} de ${item.product}`)
+  return items.length > 1 ? `${items.slice(0, -1).join(', ')} y ${items.at(-1)}` : (items[0] ?? '')
+}
+
 function eventText(event: OrderEvent): { title: string; detail?: string; icon: Icon } {
+  if (event.kind === 'STOCK_SHORTAGE') {
+    const shortages = event.detail.shortages ?? []
+    const one = shortages.length === 1 && shortages[0].missing === 1
+    const verb = event.detail.action === 'edit' ? 'Guardado' : 'Confirmado'
+    return {
+      title: `${verb} con stock insuficiente: ${one ? 'falta' : 'faltan'} ${shortageList(shortages)}`,
+      icon: Warning,
+    }
+  }
   if (event.kind === 'BAGS_ADDED') {
     const bags = event.detail.bags ?? 0
     const lines = (event.detail.lines ?? [])

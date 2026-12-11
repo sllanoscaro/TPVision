@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { listItem, makeCustomer, makeOrder } from '../../test/fixtures'
+import { listItem, makeCustomer, makeOrder, makeProduct } from '../../test/fixtures'
 import { currentPath, mockBackend, renderApp } from '../../test/renderApp'
 import type { FakeRequest } from '../../test/renderApp'
 
@@ -125,6 +125,51 @@ describe('lista de pedidos', () => {
     expect(await screen.findByText('2 pedidos')).toBeInTheDocument()
     expect(currentPath()).toBe('/pedidos')
     expect(orderRequests(backend)).toEqual(['/api/orders/?status=CANCELLED', '/api/orders/'])
+  })
+})
+
+describe('filtro por producto', () => {
+  const sur = makeProduct({ id: 3, label: 'Pellet Sur 15 kg' })
+  const viejo = makeProduct({ id: 4, brand: 'Pellet Viejo', label: 'Pellet Viejo 15 kg', is_active: false })
+
+  it('la dirección con estado y producto muestra los filtros aplicados', async () => {
+    const backend = mockBackend('authenticated', {
+      'GET /api/orders/': filterOrders,
+      'GET /api/products/': () => [sur, viejo],
+    })
+    renderApp('/pedidos?estado=CONFIRMED,RESCHEDULED&producto=3')
+
+    const select = await screen.findByRole('combobox', { name: 'Producto' })
+    await waitFor(() => expect(select).toHaveDisplayValue('Pellet Sur 15 kg'))
+    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Todos',
+      'Pellet Sur 15 kg',
+      'Pellet Viejo 15 kg (desactivado)',
+    ])
+    expect(screen.getByRole('button', { name: 'Confirmado' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Reprogramado' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Pendiente' })).toHaveAttribute('aria-pressed', 'false')
+    expect(orderRequests(backend)).toEqual(['/api/orders/?status=CONFIRMED%2CRESCHEDULED&product=3'])
+  })
+
+  it('elegir un producto filtra, se conserva en la dirección y se quita con los demás filtros', async () => {
+    const backend = mockBackend('authenticated', {
+      'GET /api/orders/': ({ url }) => (url.searchParams.get('product') === '4' ? [] : filterOrders({ url } as FakeRequest)),
+      'GET /api/products/': () => [sur, viejo],
+    })
+    const { user } = renderApp('/pedidos')
+    await screen.findByRole('table')
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Producto' }), 'Pellet Viejo 15 kg (desactivado)')
+
+    expect(await screen.findByRole('heading', { name: 'No hay pedidos con estos filtros' })).toBeInTheDocument()
+    expect(currentPath()).toBe('/pedidos?producto=4')
+    expect(sessionStorage.getItem('tpvision:pedidos-filtros')).toBe('producto=4')
+    await user.click(screen.getByRole('button', { name: 'Quitar filtros' }))
+
+    expect(await screen.findByText('2 pedidos')).toBeInTheDocument()
+    expect(currentPath()).toBe('/pedidos')
+    expect(orderRequests(backend)).toEqual(['/api/orders/', '/api/orders/?product=4', '/api/orders/'])
   })
 })
 

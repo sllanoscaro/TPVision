@@ -86,7 +86,7 @@ describe('detalle del pedido', () => {
     expect(screen.getByRole('link', { name: 'Editar pedido' })).toHaveAttribute('href', '/pedidos/124/editar')
   })
 
-  it('pendiente: confirmar es la acción primaria, recuerda revisar el stock y actualiza el estado', async () => {
+  it('pendiente: confirmar es la acción primaria, avisa la reserva de stock y actualiza el estado', async () => {
     const { backend } = orderBackend(makeOrder({ id: 124 }))
     const { user } = renderApp('/pedidos/124')
 
@@ -96,7 +96,7 @@ describe('detalle del pedido', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
     const dialog = screen.getByRole('dialog', { name: '¿Confirmar el pedido #124?' })
     expect(dialog).toHaveAccessibleDescription(
-      'Revisa que haya stock para 10 bolsas: el sistema aún no controla el inventario. Entrega acordada: jueves, 17 de diciembre de 2026, 18:00–21:00.',
+      'Se reservarán 10 bolsas del stock. Entrega acordada: jueves, 17 de diciembre de 2026, 18:00–21:00.',
     )
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar pedido' }))
 
@@ -264,5 +264,107 @@ describe('detalle del pedido', () => {
 
     expect(await within(actions()).findByText('El pedido quedó Confirmado.')).toBeInTheDocument()
     expect(screen.queryByText('Pedido #124 registrado para María José Pérez.')).not.toBeInTheDocument()
+  })
+
+  it('sin stock suficiente, avisa los faltantes y permite confirmar igual', async () => {
+    const shortage = { product_id: 1, product: 'Pellet Sur 15 kg', requested: 10, available: 2, missing: 8 }
+    let order = makeOrder({ id: 124 })
+    const backend = mockBackend('authenticated', {
+      'GET /api/orders/124/': () => order,
+      'POST /api/orders/124/transition/': ({ body }) => {
+        if (!(body as { allow_shortage?: boolean }).allow_shortage)
+          return [
+            409,
+            {
+              detail: 'No hay stock suficiente para confirmar: faltan 8 bolsas de Pellet Sur 15 kg.',
+              code: 'insufficient_stock',
+              shortages: [shortage],
+            },
+          ]
+        order = {
+          ...withStatus(order, 'CONFIRMED'),
+          events: [
+            ...order.events,
+            { id: 2, kind: 'STATUS_CHANGE', from_status: 'PENDING', to_status: 'CONFIRMED', detail: {}, created_at: '2026-12-11T21:05:00Z' },
+            {
+              id: 3,
+              kind: 'STOCK_SHORTAGE',
+              from_status: null,
+              to_status: null,
+              detail: { action: 'confirm', shortages: [shortage] },
+              created_at: '2026-12-11T21:05:00Z',
+            },
+          ],
+        }
+        return order
+      },
+    })
+    const { user } = renderApp('/pedidos/124')
+
+    await user.click(await screen.findByRole('button', { name: 'Confirmar pedido' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar pedido' }))
+
+    const warning = await screen.findByRole('dialog', { name: 'No hay stock suficiente' })
+    expect(warning).toHaveTextContent('Pellet Sur 15 kg: pides 10 y hay 2 disponibles. Faltan 8.')
+    expect(within(warning).getByRole('button', { name: 'Volver' })).toHaveFocus()
+    expect(screen.getAllByRole('heading', { level: 1 })[0]).toHaveTextContent('Pendiente')
+    await user.click(within(warning).getByRole('button', { name: 'Confirmar igual' }))
+
+    expect(
+      await within(actions()).findByText('El pedido quedó Confirmado con stock insuficiente: el historial registra el faltante.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const items = within(screen.getByRole('list', { name: 'Historial' })).getAllByRole('listitem')
+    expect(items.at(-1)).toHaveTextContent('Confirmado con stock insuficiente: faltan 8 bolsas de Pellet Sur 15 kg')
+    expect(transitions(backend)).toEqual([{ to: 'CONFIRMED' }, { to: 'CONFIRMED', allow_shortage: true }])
+  })
+
+  it('volver del aviso de stock deja el pedido sin confirmar', async () => {
+    const shortage = { product_id: 1, product: 'Pellet Sur 15 kg', requested: 10, available: 0, missing: 10 }
+    const backend = mockBackend('authenticated', {
+      'GET /api/orders/124/': () => makeOrder({ id: 124 }),
+      'POST /api/orders/124/transition/': () => [409, { detail: 'No hay stock.', code: 'insufficient_stock', shortages: [shortage] }],
+    })
+    const { user } = renderApp('/pedidos/124')
+
+    await user.click(await screen.findByRole('button', { name: 'Confirmar pedido' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar pedido' }))
+    await user.click(await screen.findByRole('button', { name: 'Volver' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Pendiente')
+    expect(within(actions()).queryByRole('alert')).toBeEmptyDOMElement()
+    expect(transitions(backend)).toHaveLength(1)
+  })
+
+  it('el historial muestra un cambio guardado con stock insuficiente', async () => {
+    orderBackend(
+      makeOrder({
+        id: 124,
+        events: [
+          { id: 1, kind: 'STATUS_CHANGE', from_status: null, to_status: 'PENDING', detail: {}, created_at: '2026-12-10T15:00:00Z' },
+          {
+            id: 2,
+            kind: 'STOCK_SHORTAGE',
+            from_status: null,
+            to_status: null,
+            detail: {
+              action: 'edit',
+              shortages: [
+                { product_id: 1, product: 'Pellet Sur 15 kg', requested: 5, available: 3, missing: 2 },
+                { product_id: 2, product: 'Pellet Andes 18 kg', requested: 1, available: 0, missing: 1 },
+              ],
+            },
+            created_at: '2026-12-11T20:00:00Z',
+          },
+        ],
+      }),
+    )
+    renderApp('/pedidos/124')
+
+    const items = within(await screen.findByRole('list', { name: 'Historial' })).getAllByRole('listitem')
+    expect(items[1]).toHaveTextContent(
+      'Guardado con stock insuficiente: faltan 2 bolsas de Pellet Sur 15 kg y 1 bolsa de Pellet Andes 18 kg11 dic 2026, 17:00',
+    )
   })
 })

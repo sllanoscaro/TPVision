@@ -146,7 +146,8 @@ export function flattenErrors(body: unknown, prefix = ''): FieldErrors {
     }
   } else if (body && typeof body === 'object') {
     for (const [key, value] of Object.entries(body)) {
-      if (key === 'code' || key === 'duplicate_of') continue
+      // Datos extra de un 409, no errores de un campo.
+      if (key === 'code' || key === 'duplicate_of' || key === 'shortages' || key === 'in_warehouse') continue
       const general = key === 'non_field_errors' || key === 'detail'
       const path = general ? prefix || FORM_ERRORS : prefix ? `${prefix}.${key}` : key
       for (const [field, messages] of Object.entries(flattenErrors(value, path))) add(field, messages)

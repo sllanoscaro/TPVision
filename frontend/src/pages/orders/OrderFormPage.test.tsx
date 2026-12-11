@@ -323,4 +323,80 @@ describe('editar pedido', () => {
     expect(await screen.findByText('El pedido está finalizado y ya no se puede editar.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver al pedido' })).toHaveAttribute('href', '/pedidos/124')
   })
+
+  it('confirmado: si las bolsas nuevas no alcanzan, avisa el faltante y permite guardar igual', async () => {
+    const order = makeOrder({ id: 124, status: 'CONFIRMED' })
+    const shortage = { product_id: 1, product: 'Pellet Sur 15 kg', requested: 5, available: 3, missing: 2 }
+    const backend = backendFor({
+      'GET /api/orders/124/': () => order,
+      'PATCH /api/orders/124/': ({ body }) =>
+        (body as { allow_shortage?: boolean }).allow_shortage
+          ? {
+              ...order,
+              events: [
+                ...order.events,
+                {
+                  id: 9,
+                  kind: 'STOCK_SHORTAGE',
+                  from_status: null,
+                  to_status: null,
+                  detail: { action: 'edit', shortages: [shortage] },
+                  created_at: '2026-12-11T21:00:00Z',
+                },
+              ],
+            }
+          : [
+              409,
+              {
+                detail: 'No hay stock suficiente para guardar el cambio: faltan 2 bolsas de Pellet Sur 15 kg.',
+                code: 'insufficient_stock',
+                shortages: [shortage],
+              },
+            ],
+    })
+    const { user } = renderApp('/pedidos/124/editar')
+
+    const quantity = within(await screen.findByRole('listitem', { name: 'Producto 1' })).getByRole('textbox', { name: 'Bolsas' })
+    await user.clear(quantity)
+    await user.type(quantity, '15')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    const warning = await screen.findByRole('dialog', { name: 'No hay stock suficiente' })
+    expect(warning).toHaveTextContent('Pellet Sur 15 kg: agregas 5 bolsas y hay 3 disponibles. Faltan 2.')
+    expect(within(warning).getByRole('button', { name: 'Volver' })).toHaveFocus()
+    // El faltante no es un error de un campo.
+    expect(screen.queryByRole('alert', { name: /Revisa/ })).not.toBeInTheDocument()
+    await user.click(within(warning).getByRole('button', { name: 'Guardar igual' }))
+
+    expect(
+      await screen.findByText('Se guardaron los cambios del pedido #124 con stock insuficiente: el historial registra el faltante.'),
+    ).toBeInTheDocument()
+    expect(currentPath()).toBe('/pedidos/124')
+    const [first, second] = writes(backend).map((request) => request.body as Record<string, unknown>)
+    expect(first.allow_shortage).toBeUndefined()
+    expect(second).toEqual({ ...first, allow_shortage: true })
+  })
+
+  it('volver del aviso de stock deja el formulario para seguir editando', async () => {
+    const order = makeOrder({ id: 124, status: 'OUT_FOR_DELIVERY', editable_fields: ['add_bags'] })
+    const shortage = { product_id: 1, product: 'Pellet Sur 15 kg', requested: 1, available: 0, missing: 1 }
+    const backend = backendFor({
+      'GET /api/orders/124/': () => order,
+      'PATCH /api/orders/124/': () => [409, { detail: 'Falta 1 bolsa.', code: 'insufficient_stock', shortages: [shortage] }],
+    })
+    const { user } = renderApp('/pedidos/124/editar')
+
+    const quantity = within(await screen.findByRole('listitem', { name: 'Producto 1' })).getByRole('textbox', { name: 'Bolsas' })
+    await user.clear(quantity)
+    await user.type(quantity, '11')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    const warning = await screen.findByRole('dialog', { name: 'No hay stock suficiente' })
+    expect(warning).toHaveTextContent('Pellet Sur 15 kg: agregas 1 bolsa y no hay disponibles. Falta 1.')
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(currentPath()).toBe('/pedidos/124/editar')
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
+    expect(writes(backend)).toHaveLength(1)
+  })
 })

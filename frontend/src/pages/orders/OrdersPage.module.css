@@ -279,3 +279,7 @@
     text-align: start;
   }
 }
+
+.product {
+  max-inline-size: var(--field-max);
+}

@@ -28,7 +28,7 @@
 
 ## 5. Pedidos (frontend)
 
-- [ ] 5.1 En `src/lib/orders.ts`, agregar `allow_shortage` a `transitionOrder()` y a la actualización, el tipo `Shortage`, la lectura de `shortages` desde un `ApiError` 409 `insufficient_stock`, el tipo de evento `STOCK_SHORTAGE` y el parámetro `product` en `listOrders()`. Verificar con pruebas de Vitest
+- [x] 5.1 En `src/lib/orders.ts`, agregar `allow_shortage` a `transitionOrder()` y a la actualización, el tipo `Shortage`, la lectura de `shortages` desde un `ApiError` 409 `insufficient_stock`, el tipo de evento `STOCK_SHORTAGE` y el parámetro `product` en `listOrders()`. Verificar con pruebas de Vitest
 - [ ] 5.2 Crear el componente `ShortageDialog`, usando ui-ux-pro-max: título, una línea por producto ("pides 20 y hay 12 disponibles. Faltan 8."), la explicación de la consecuencia, "Volver" con el foco inicial y "Confirmar igual" o "Guardar igual". Verificar con pruebas de Vitest el contenido, el foco inicial y el cierre con Escape
 - [ ] 5.3 En el detalle del pedido, cambiar el texto del diálogo de confirmación a "Se reservarán N bolsas del stock", abrir `ShortageDialog` ante `insufficient_stock` y repetir con `allow_shortage`, y dibujar el evento `STOCK_SHORTAGE` en el historial. Verificar con pruebas de Vitest el flujo completo de confirmar igual y el texto del historial
 - [ ] 5.4 En el formulario del pedido, al guardar un pedido Confirmado o En reparto, abrir `ShortageDialog` ante `insufficient_stock` y repetir el `PATCH` con `allow_shortage`. Verificar con pruebas de Vitest
@@ -36,7 +36,7 @@
 
 ## 6. Inventario (frontend)
 
-- [ ] 6.1 Crear `src/lib/inventory.ts` (stock, cargamentos, ajustes, anulaciones y movimientos) sobre `request()`, con el mapeo de los 409 `stock_changed`, `count_matches` y `already_voided`. Verificar con pruebas de Vitest
+- [x] 6.1 Crear `src/lib/inventory.ts` (stock, cargamentos, ajustes, anulaciones y movimientos) sobre `request()`, con el mapeo de los 409 `stock_changed`, `count_matches` y `already_voided`. Verificar con pruebas de Vitest
 - [ ] 6.2 Rediseñar la sección Stock de `InventoryPage`, usando ui-ux-pro-max:
   - encabezado con "Registrar cargamento" como acción primaria y "Ajustar stock" y "Agregar producto" como secundarias;
   - tarjeta con `h3`, botones "Editar" y "Contar", y las tres cifras en un `<dl>` con números tabulares;

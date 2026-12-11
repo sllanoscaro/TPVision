@@ -19,18 +19,28 @@ import { communeLabel } from '../../lib/customers'
 import { formatCLP, formatInteger, formatShortDate, formatWindow, parseAmount } from '../../lib/format'
 import { getDeliveryFee, listOrders, ORDER_STATUSES, setDeliveryFee, STATUS_LABELS } from '../../lib/orders'
 import type { Order, OrderStatus } from '../../lib/orders'
+import { listProducts } from '../../lib/products'
 import { summaryItems, useForm } from '../../lib/useForm'
 import { rememberOrdersSearch } from '../../lib/ordersList'
 import { useResource } from '../../lib/useResource'
 import listStyles from '../List.module.css'
 import styles from './OrdersPage.module.css'
 
-/** Filtros de la dirección: `?estado=PENDING,CONFIRMED&desde=2026-12-01&hasta=2026-12-31`. */
+/**
+ * Filtros de la dirección:
+ * `?estado=PENDING,CONFIRMED&desde=2026-12-01&hasta=2026-12-31&producto=3`.
+ */
 function readFilters(params: URLSearchParams) {
   const status = (params.get('estado') ?? '')
     .split(',')
     .filter((value): value is OrderStatus => (ORDER_STATUSES as string[]).includes(value))
-  return { status, from: params.get('desde') ?? '', to: params.get('hasta') ?? '' }
+  const product = params.get('producto') ?? ''
+  return {
+    status,
+    from: params.get('desde') ?? '',
+    to: params.get('hasta') ?? '',
+    product: /^\d+$/.test(product) ? product : '',
+  }
 }
 
 export function OrdersPage() {
@@ -40,12 +50,19 @@ export function OrdersPage() {
   const [feeMessage, setFeeMessage] = useState('')
   const search = params.toString()
   useEffect(() => rememberOrdersSearch(search), [search])
-  const filtered = filters.status.length > 0 || Boolean(filters.from) || Boolean(filters.to)
+  const filtered = filters.status.length > 0 || Boolean(filters.from) || Boolean(filters.to) || Boolean(filters.product)
 
   const orders = useResource(
-    () => listOrders({ status: filters.status, from: filters.from || undefined, to: filters.to || undefined }),
+    () =>
+      listOrders({
+        status: filters.status,
+        from: filters.from || undefined,
+        to: filters.to || undefined,
+        product: filters.product ? Number(filters.product) : undefined,
+      }),
     search,
   )
+  const products = useResource(() => listProducts())
 
   const update = (changes: Record<string, string>) =>
     setParams(
@@ -150,6 +167,29 @@ export function OrdersPage() {
             </div>
           </div>
         </fieldset>
+        <div className={`${formStyles.field} ${styles.product}`}>
+          <label htmlFor="orders-product" className={formStyles.label}>
+            Producto
+          </label>
+          <select
+            id="orders-product"
+            className={formStyles.control}
+            value={filters.product}
+            onChange={(event) => update({ producto: event.target.value })}
+          >
+            <option value="">Todos</option>
+            {(products.data ?? []).map((product) => (
+              <option key={product.id} value={String(product.id)}>
+                {product.is_active ? product.label : `${product.label} (desactivado)`}
+              </option>
+            ))}
+            {filters.product && !products.data?.some((product) => String(product.id) === filters.product) && (
+              <option value={filters.product}>
+                {products.status === 'loading' ? 'Cargando productos…' : `Producto #${filters.product}`}
+              </option>
+            )}
+          </select>
+        </div>
       </search>
 
       <LoadState resource={orders}>
@@ -165,12 +205,12 @@ export function OrdersPage() {
                 icon={FunnelSimple}
                 title="No hay pedidos con estos filtros"
                 action={
-                  <Button variant="secondary" onClick={() => update({ estado: '', desde: '', hasta: '' })}>
+                  <Button variant="secondary" onClick={() => update({ estado: '', desde: '', hasta: '', producto: '' })}>
                     Quitar filtros
                   </Button>
                 }
               >
-                Prueba con otro estado u otro rango de fechas.
+                Prueba con otro estado, otro rango de fechas u otro producto.
               </EmptyState>
             </>
           ) : (

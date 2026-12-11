@@ -14,6 +14,7 @@ import { Flash } from '../../components/Flash'
 import formStyles from '../../components/Form.module.css'
 import { LoadState } from '../../components/LoadState'
 import { PageHeader } from '../../components/PageHeader'
+import { ShortageDialog } from '../../components/ShortageDialog'
 import { ApiError, FORM_ERRORS } from '../../lib/api'
 import type { FieldErrors } from '../../lib/api'
 import { COMMUNES, getCustomer } from '../../lib/customers'
@@ -26,11 +27,12 @@ import {
   createOrder,
   getDeliveryFee,
   getOrder,
+  readShortages,
   STATUS_LABELS,
   toOrderCustomer,
   updateOrder,
 } from '../../lib/orders'
-import type { EditableField, OrderChanges, OrderCustomer, OrderDetail, OrderInput } from '../../lib/orders'
+import type { EditableField, OrderChanges, OrderCustomer, OrderDetail, OrderInput, Shortage } from '../../lib/orders'
 import { listProducts } from '../../lib/products'
 import type { Product } from '../../lib/products'
 import { summaryItems, useForm } from '../../lib/useForm'
@@ -301,6 +303,9 @@ function OrderForm({
   const form = useForm<Values>(initial, validate)
   const { values, setValue, blur, error } = form
   const [saving, setSaving] = useState(false)
+  /** Faltantes de un cambio que sube bolsas sin stock suficiente, y el cambio por repetir. */
+  const [shortages, setShortages] = useState<Shortage[] | null>(null)
+  const pendingChanges = useRef<OrderChanges | null>(null)
   useEffect(() => {
     if (focusField) document.getElementById(focusField)?.focus()
   }, [focusField])
@@ -377,6 +382,7 @@ function OrderForm({
           Object.assign(changes, locationInput(decision))
           if (values.update_customer) changes.update_customer_address = true
         }
+        pendingChanges.current = changes
         const saved = await updateOrder(order.id, changes)
         navigate(`/pedidos/${saved.id}`, flash(`Se guardaron los cambios del pedido #${saved.id}.`))
       } else {
@@ -384,15 +390,45 @@ function OrderForm({
         navigate(`/pedidos/${saved.id}`, flash(`Pedido #${saved.id} registrado para ${saved.customer.name}.`))
       }
     } catch (failure) {
-      setSaving(false)
-      if (failure instanceof ApiError && Object.keys(failure.fieldErrors).length) {
-        const { location_token: locationErrors, ...fieldErrors } = failure.fieldErrors
-        form.setServerErrors(locationErrors ? { ...fieldErrors, location: locationErrors } : fieldErrors)
-      } else
-        form.setServerErrors({
-          [FORM_ERRORS]: [failure instanceof ApiError ? failure.message : 'No se pudo conectar con el servidor. Inténtalo de nuevo.'],
-        })
+      fail(failure)
     }
+  }
+
+  /** Repite el mismo cambio aceptando el faltante de stock. */
+  const saveAnyway = async () => {
+    setShortages(null)
+    if (!order || !pendingChanges.current) return
+    setSaving(true)
+    try {
+      const saved = await updateOrder(order.id, { ...pendingChanges.current, allow_shortage: true })
+      const short = saved.events.at(-1)?.kind === 'STOCK_SHORTAGE'
+      navigate(
+        `/pedidos/${saved.id}`,
+        flash(
+          short
+            ? `Se guardaron los cambios del pedido #${saved.id} con stock insuficiente: el historial registra el faltante.`
+            : `Se guardaron los cambios del pedido #${saved.id}.`,
+        ),
+      )
+    } catch (failure) {
+      fail(failure)
+    }
+  }
+
+  const fail = (failure: unknown) => {
+    setSaving(false)
+    const missing = readShortages(failure)
+    if (missing) {
+      setShortages(missing)
+      return
+    }
+    if (failure instanceof ApiError && Object.keys(failure.fieldErrors).length) {
+      const { location_token: locationErrors, ...fieldErrors } = failure.fieldErrors
+      form.setServerErrors(locationErrors ? { ...fieldErrors, location: locationErrors } : fieldErrors)
+    } else
+      form.setServerErrors({
+        [FORM_ERRORS]: [failure instanceof ApiError ? failure.message : 'No se pudo conectar con el servidor. Inténtalo de nuevo.'],
+      })
   }
 
   const order_ = [
@@ -413,6 +449,7 @@ function OrderForm({
   const deliveryRequired = rules.needsDelivery
 
   return (
+    <>
     <form className={`${formStyles.form} ${styles.form}`} noValidate onSubmit={onSubmit} aria-label={order ? 'Editar pedido' : 'Nuevo pedido'}>
       <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, order_, fieldId)} />
       {notice && <p className={styles.notice}>{notice}</p>}
@@ -791,5 +828,12 @@ function OrderForm({
         </ButtonLink>
       </div>
     </form>
+    <ShortageDialog
+      shortages={shortages}
+      action="edit"
+      onProceed={() => void saveAnyway()}
+      onCancel={() => setShortages(null)}
+    />
+    </>
   )
 }
