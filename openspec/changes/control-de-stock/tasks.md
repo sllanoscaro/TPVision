@@ -29,15 +29,15 @@
 ## 5. Pedidos (frontend)
 
 - [x] 5.1 En `src/lib/orders.ts`, agregar `allow_shortage` a `transitionOrder()` y a la actualización, el tipo `Shortage`, la lectura de `shortages` desde un `ApiError` 409 `insufficient_stock`, el tipo de evento `STOCK_SHORTAGE` y el parámetro `product` en `listOrders()`. Verificar con pruebas de Vitest
-- [ ] 5.2 Crear el componente `ShortageDialog`, usando ui-ux-pro-max: título, una línea por producto ("pides 20 y hay 12 disponibles. Faltan 8."), la explicación de la consecuencia, "Volver" con el foco inicial y "Confirmar igual" o "Guardar igual". Verificar con pruebas de Vitest el contenido, el foco inicial y el cierre con Escape
-- [ ] 5.3 En el detalle del pedido, cambiar el texto del diálogo de confirmación a "Se reservarán N bolsas del stock", abrir `ShortageDialog` ante `insufficient_stock` y repetir con `allow_shortage`, y dibujar el evento `STOCK_SHORTAGE` en el historial. Verificar con pruebas de Vitest el flujo completo de confirmar igual y el texto del historial
-- [ ] 5.4 En el formulario del pedido, al guardar un pedido Confirmado o En reparto, abrir `ShortageDialog` ante `insufficient_stock` y repetir el `PATCH` con `allow_shortage`. Verificar con pruebas de Vitest
-- [ ] 5.5 Agregar el filtro "Producto" (`<select>` con "Todos" y los desactivados marcados) a Pedidos, leído y escrito en `?producto=` y conservado por `rememberOrdersSearch`. Verificar con pruebas de Vitest que la dirección `?estado=CONFIRMED,RESCHEDULED&producto=3` muestra los filtros aplicados
+- [x] 5.2 Crear el componente `ShortageDialog`, usando ui-ux-pro-max: título, una línea por producto ("pides 20 y hay 12 disponibles. Faltan 8."), la explicación de la consecuencia, "Volver" con el foco inicial y "Confirmar igual" o "Guardar igual". Verificar con pruebas de Vitest el contenido, el foco inicial y el cierre con Escape
+- [x] 5.3 En el detalle del pedido, cambiar el texto del diálogo de confirmación a "Se reservarán N bolsas del stock", abrir `ShortageDialog` ante `insufficient_stock` y repetir con `allow_shortage`, y dibujar el evento `STOCK_SHORTAGE` en el historial. Verificar con pruebas de Vitest el flujo completo de confirmar igual y el texto del historial
+- [x] 5.4 En el formulario del pedido, al guardar un pedido Confirmado o En reparto, abrir `ShortageDialog` ante `insufficient_stock` y repetir el `PATCH` con `allow_shortage`. Verificar con pruebas de Vitest
+- [x] 5.5 Agregar el filtro "Producto" (`<select>` con "Todos" y los desactivados marcados) a Pedidos, leído y escrito en `?producto=` y conservado por `rememberOrdersSearch`. Verificar con pruebas de Vitest que la dirección `?estado=CONFIRMED,RESCHEDULED&producto=3` muestra los filtros aplicados
 
 ## 6. Inventario (frontend)
 
 - [x] 6.1 Crear `src/lib/inventory.ts` (stock, cargamentos, ajustes, anulaciones y movimientos) sobre `request()`, con el mapeo de los 409 `stock_changed`, `count_matches` y `already_voided`. Verificar con pruebas de Vitest
-- [ ] 6.2 Rediseñar la sección Stock de `InventoryPage`, usando ui-ux-pro-max:
+- [x] 6.2 Rediseñar la sección Stock de `InventoryPage`, usando ui-ux-pro-max:
   - encabezado con "Registrar cargamento" como acción primaria y "Ajustar stock" y "Agregar producto" como secundarias;
   - tarjeta con `h3`, botones "Editar" y "Contar", y las tres cifras en un `<dl>` con números tabulares;
   - "Faltan N bolsas" con icono y texto, no solo con color;
@@ -45,13 +45,13 @@
   - productos desactivados sin stock ocultos.
 
   Verificar con pruebas de Vitest las cifras, el disponible negativo, el destino de los enlaces y que el diálogo de edición sigue funcionando
-- [ ] 6.3 Crear el diálogo "Registrar cargamento": fecha por defecto hoy con `max` hoy, filas de producto y bolsas para agregar y quitar con nombres accesibles, total de bolsas, `ErrorSummary` y errores por campo. Verificar con pruebas de Vitest el registro con dos productos, los errores del servidor por línea y el aviso de éxito
-- [ ] 6.4 Crear el diálogo "Ajustar stock": producto ya elegido desde "Contar", "Según el sistema hay N bolsas en bodega", diferencia en vivo en un `<output>` que anuncia la frase completa, nota opcional, guardar deshabilitado con diferencia 0 y manejo de `stock_changed`. Verificar con pruebas de Vitest la diferencia −3, el conteo igual y el stock que cambió
-- [ ] 6.5 Crear la sección Movimientos: lista con cargamentos y ajustes, `Tag` "Anulado el …" con el texto atenuado, "Anular" con un `ConfirmDialog` de tono `danger` que describe el efecto, "Mostrar más" y el estado vacío que invita al primer conteo. Verificar con pruebas de Vitest la anulación de un cargamento y de un ajuste, la paginación y el estado vacío
+- [x] 6.3 Crear el diálogo "Registrar cargamento": fecha por defecto hoy con `max` hoy, filas de producto y bolsas para agregar y quitar con nombres accesibles, total de bolsas, `ErrorSummary` y errores por campo. Verificar con pruebas de Vitest el registro con dos productos, los errores del servidor por línea y el aviso de éxito
+- [x] 6.4 Crear el diálogo "Ajustar stock": producto ya elegido desde "Contar", "Según el sistema hay N bolsas en bodega", diferencia en vivo en un `<output>` que anuncia la frase completa, nota opcional, guardar deshabilitado con diferencia 0 y manejo de `stock_changed`. Verificar con pruebas de Vitest la diferencia −3, el conteo igual y el stock que cambió
+- [x] 6.5 Crear la sección Movimientos: lista con cargamentos y ajustes, `Tag` "Anulado el …" con el texto atenuado, "Anular" con un `ConfirmDialog` de tono `danger` que describe el efecto, "Mostrar más" y el estado vacío que invita al primer conteo. Verificar con pruebas de Vitest la anulación de un cargamento y de un ajuste, la paginación y el estado vacío
 
 ## 7. Integración y documentación
 
-- [ ] 7.1 Con la app levantada en Docker, recorrer el flujo en el navegador con el MCP de Playwright:
+- [x] 7.1 Con la app levantada en Docker, recorrer el flujo en el navegador con el MCP de Playwright:
   - conteo inicial de dos productos;
   - un cargamento, que luego se anula y se vuelve a ingresar;
   - un pedido que se confirma sin stock y se confirma igual;
@@ -61,7 +61,7 @@
 
   Verificar en 390 px, en tablet y en escritorio, con teclado y sin errores propios en la consola. Al terminar, restaurar la base desde un respaldo tomado antes
 - [x] 7.2 Actualizar `README.md` con la app `inventory`, sus endpoints y el primer uso (conteo inicial). Verificar que los comandos documentados funcionan tal como están escritos
-- [ ] 7.3 Verificar que `openspec validate control-de-stock --strict`, `uv run pytest`, `npm test`, `npm run lint` y `npm run build` pasan sin errores
+- [x] 7.3 Verificar que `openspec validate control-de-stock --strict`, `uv run pytest`, `npm test`, `npm run lint` y `npm run build` pasan sin errores
 
 ## Workflow follow-up
 
