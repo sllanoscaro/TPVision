@@ -15,6 +15,12 @@ ORIGIN = Point.of("-38.730000", "-72.600000")
 
 
 @pytest.fixture
+def make_product(stocked_make_product):
+    """Las rutas no tratan del stock: los productos parten con stock de sobra."""
+    return stocked_make_product
+
+
+@pytest.fixture
 def maps(fake_maps):
     return fake_maps
 

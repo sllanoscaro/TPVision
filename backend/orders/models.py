@@ -78,6 +78,7 @@ class OrderLine(models.Model):
 class OrderEventKind(models.TextChoices):
     STATUS_CHANGE = "STATUS_CHANGE", "Cambio de estado"
     BAGS_ADDED = "BAGS_ADDED", "Bolsas agregadas"
+    STOCK_SHORTAGE = "STOCK_SHORTAGE", "Stock insuficiente"
 
 
 class ImmutableEventError(Exception):
@@ -91,7 +92,8 @@ class OrderEvent(models.Model):
     kind = models.CharField(max_length=20, choices=OrderEventKind.choices)
     from_status = models.CharField(max_length=20, choices=OrderStatus.choices, null=True, blank=True)
     to_status = models.CharField(max_length=20, choices=OrderStatus.choices, null=True, blank=True)
-    # Para BAGS_ADDED: las bolsas agregadas por producto.
+    # BAGS_ADDED: las bolsas agregadas por producto. STOCK_SHORTAGE: la operación
+    # ("confirm" o "edit") y las bolsas faltantes por producto.
     detail = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

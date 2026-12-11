@@ -5,6 +5,10 @@ Cada operación corre en una transacción con el pedido bloqueado
 
 - `OrderValidationError` (400): datos inválidos, con errores por campo.
 - `OrderConflict` (409): la operación no está permitida en el estado actual.
+  `insufficient_stock` agrega en `extra` los faltantes por producto.
+
+Al confirmar un pedido Pendiente, al subir bolsas de uno Confirmado y al
+agregar bolsas en reparto se verifica el stock disponible (`_check_stock`).
 """
 
 from collections.abc import Iterable
@@ -16,6 +20,7 @@ from django.utils import timezone
 
 from customers.models import Customer
 from geo import location as geo_location
+from inventory.stock import levels
 from products.models import Product
 
 from .models import DeliverySettings, Order, OrderEvent, OrderEventKind, OrderLine, OrderStatus
@@ -65,10 +70,20 @@ class OrderValidationError(Exception):
 
 
 class OrderConflict(Exception):
-    def __init__(self, message: str, code: str):
+    def __init__(self, message: str, code: str, extra: dict | None = None):
         super().__init__(message)
         self.message = message
         self.code = code
+        # Datos adicionales para la respuesta 409 (p. ej. `shortages`).
+        self.extra = extra or {}
+
+
+class Shortage(TypedDict):
+    product_id: int
+    product: str
+    requested: int
+    available: int
+    missing: int
 
 
 def allowed_transitions(status: str) -> list[str]:
@@ -179,6 +194,76 @@ def _lock(order_id: int) -> Order:
     return Order.objects.select_for_update().get(pk=order_id)
 
 
+# --- Stock -------------------------------------------------------------------
+
+
+def _bags(n: int) -> str:
+    return f"{n} bolsa" if n == 1 else f"{n} bolsas"
+
+
+def _join(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} y {items[-1]}"
+
+
+def missing_bags(increase: int, available: int) -> int:
+    """Bolsas que faltan para cubrir `increase` con `available`.
+
+    Solo cuentan las de esta operación: si el disponible ya era negativo, las
+    que faltaban antes no se suman otra vez.
+    """
+    return min(increase, max(0, increase - available))
+
+
+def _check_stock(order: Order, increases: dict[int, int], allow_shortage: bool, action: str) -> list[Shortage]:
+    """Verifica el disponible de los productos cuyas bolsas comprometidas o
+    salidas aumentan (`{product_id: bolsas}`), con el pedido en su estado actual.
+
+    Bloquea las filas de esos productos (después del pedido, ordenadas por
+    `pk`) para que dos operaciones simultáneas no reserven las mismas bolsas.
+    Sin `allow_shortage`, un faltante lanza 409 `insufficient_stock`; con él,
+    devuelve los faltantes para registrarlos en el historial.
+    """
+    increases = {pid: bags for pid, bags in increases.items() if bags > 0}
+    if not increases:
+        return []
+    products = Product.objects.select_for_update().filter(pk__in=list(increases)).order_by("pk")
+    labels = {product.pk: product.label for product in products}
+    current = levels(increases)
+    shortages: list[Shortage] = []
+    for pid in sorted(increases):
+        available = current[pid].available
+        missing = missing_bags(increases[pid], available)
+        if missing:
+            shortages.append(
+                Shortage(
+                    product_id=pid,
+                    product=labels[pid],
+                    requested=increases[pid],
+                    available=available,
+                    missing=missing,
+                )
+            )
+    if shortages and not allow_shortage:
+        verb = "confirmar" if action == "confirm" else "guardar el cambio"
+        detail = _join([f"{_bags(item['missing'])} de {item['product']}" for item in shortages])
+        one_bag = len(shortages) == 1 and shortages[0]["missing"] == 1
+        raise OrderConflict(
+            f"No hay stock suficiente para {verb}: {'falta' if one_bag else 'faltan'} {detail}.",
+            "insufficient_stock",
+            {"shortages": shortages},
+        )
+    return shortages
+
+
+def _record_shortage(order: Order, action: str, shortages: list[Shortage]) -> None:
+    if shortages:
+        OrderEvent.objects.create(
+            order=order,
+            kind=OrderEventKind.STOCK_SHORTAGE,
+            detail={"action": action, "shortages": shortages},
+        )
+
+
 # --- Creación --------------------------------------------------------------
 
 
@@ -255,7 +340,11 @@ def create_order(
 # --- Transiciones y pago ---------------------------------------------------
 
 
-def transition(order_id: int, to_status: str) -> Order:
+def transition(order_id: int, to_status: str, *, allow_shortage: bool = False) -> Order:
+    """Cambia el estado del pedido. Al confirmar un pedido Pendiente reserva sus
+    bolsas y verifica el stock; `allow_shortage` acepta confirmar con faltantes.
+    Volver a Confirmado desde Reprogramado e iniciar el reparto no verifican:
+    esas bolsas ya estaban comprometidas."""
     with transaction.atomic():
         order = _lock(order_id)
         if to_status not in TRANSITIONS[order.status]:
@@ -284,8 +373,13 @@ def transition(order_id: int, to_status: str) -> Order:
         if to_status == S.DELIVERED:
             order.delivered_at = timezone.now()
             extra_fields.append("delivered_at")
+        shortages: list[Shortage] = []
+        if order.status == S.PENDING and to_status == S.CONFIRMED:
+            increases = dict(order.lines.values_list("product_id", "quantity"))
+            shortages = _check_stock(order, increases, allow_shortage, "confirm")
 
         _change_status(order, to_status, extra_fields)
+        _record_shortage(order, "confirm", shortages)
         _finalize_if_done(order)
         _emit(order, ["status", *extra_fields])
     return order
@@ -319,6 +413,7 @@ def update_order(
     location_token: str | None = None,
     location_pending: bool = False,
     update_customer_address: bool = False,
+    allow_shortage: bool = False,
 ) -> Order:
     """Edita el pedido según su estado.
 
@@ -332,6 +427,9 @@ def update_order(
     - Desde Entregado: nada.
 
     Un campo enviado con el mismo valor que ya tiene no cuenta como cambio.
+
+    En Confirmado y En reparto, las bolsas que suben por producto verifican el
+    stock; `allow_shortage` acepta guardar con faltantes.
     """
     with transaction.atomic():
         order = _lock(order_id)
@@ -385,6 +483,13 @@ def update_order(
             )
         if errors:
             raise OrderValidationError(errors)
+        shortages: list[Shortage] = []
+        if lines_changed and order.status in (S.CONFIRMED, S.OUT_FOR_DELIVERY):
+            before = {pid: line.quantity for pid, line in current.items()}
+            increases = {
+                line["product"].pk: line["quantity"] - before.get(line["product"].pk, 0) for line in new_lines
+            }
+            shortages = _check_stock(order, increases, allow_shortage, "edit")
 
         for field in changed:
             setattr(order, field, values[field])
@@ -405,6 +510,7 @@ def update_order(
                     kind=OrderEventKind.BAGS_ADDED,
                     detail={"lines": added, "bags": sum(item["added"] for item in added)},
                 )
+            _record_shortage(order, "edit", shortages)
         _emit(order, saved | ({"lines"} if lines_changed else set()))
     return order
 

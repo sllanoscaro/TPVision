@@ -118,7 +118,7 @@ def test_api_eliminar_un_producto_usado_responde_409_y_ofrece_desactivar(api, or
 
     assert response.status_code == 409
     assert response.json()["code"] == "used_in_orders"
-    assert "Puedes desactivarlo" in response.json()["detail"]
+    assert response.json()["detail"] == "Este producto tiene pedidos o movimientos de stock y no se puede eliminar. Puedes desactivarlo."
     product.refresh_from_db()
     assert api.patch(f"/api/products/{product.pk}/", {"is_active": False}, format="json").status_code == 200
     assert api.get("/api/products/", {"active": "1"}).json() == []

@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     "orders",
     "geo",
     "dispatch",
+    "inventory",
 ]
 
 MIDDLEWARE = [

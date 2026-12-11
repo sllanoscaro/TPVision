@@ -7,7 +7,9 @@ from rest_framework.response import Response
 from .models import Product
 from .serializers import DUPLICATE_PRODUCT, ProductSerializer
 
-USED_IN_ORDERS = "Este producto se usó en pedidos y no se puede eliminar. Puedes desactivarlo."
+USED_IN_ORDERS = (
+    "Este producto tiene pedidos o movimientos de stock y no se puede eliminar. Puedes desactivarlo."
+)
 
 
 def truthy(value: str | None) -> bool:

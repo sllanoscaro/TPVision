@@ -65,14 +65,33 @@ def make_product(db):
 
     counter = iter(range(1, 10_000))
 
-    def _make(**fields) -> Product:
+    def _make(*, stock: int = 0, **fields) -> Product:
+        """Producto de prueba. Con `stock`, parte con ese conteo inicial en bodega."""
+        from inventory.models import StockAdjustment
+
         values = {
             "brand": f"Marca {next(counter)}",
             "weight_kg": Decimal("15"),
             "unit_price": 4500,
         }
         values.update(fields)
-        return Product.objects.create(**values)
+        product = Product.objects.create(**values)
+        if stock:
+            StockAdjustment.objects.create(product=product, counted=stock, expected=0, difference=stock)
+        return product
+
+    return _make
+
+
+# Stock de sobra para las pruebas que no tratan del stock: así confirmar un
+# pedido o agregar bolsas nunca choca con la verificación de stock.
+PLENTY = 1_000_000
+
+
+@pytest.fixture
+def stocked_make_product(make_product):
+    def _make(*, stock: int = PLENTY, **fields):
+        return make_product(stock=stock, **fields)
 
     return _make
 

@@ -1,7 +1,9 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from products.models import Product
 
@@ -173,3 +175,32 @@ def test_sin_sesion_responde_401_y_sin_autorizacion_403(
     assert getattr(anon_api, method)(url, VALID, format="json").status_code == 401
     assert getattr(forbidden_api, method)(url, VALID, format="json").status_code == 403
     assert Product.objects.count() == 1
+
+
+# --- Eliminación con movimientos de stock --------------------------------------
+
+STOCK_USED = "Este producto tiene pedidos o movimientos de stock y no se puede eliminar. Puedes desactivarlo."
+
+
+def assert_not_deleted(api, product):
+    response = api.delete(detail(product.pk))
+    assert response.status_code == 409
+    assert response.json() == {"detail": STOCK_USED, "code": "used_in_orders"}
+    assert Product.objects.filter(pk=product.pk).exists()
+
+
+def test_no_se_elimina_un_producto_con_un_cargamento_anulado(api, make_product):
+    from inventory import services as inventory_services
+
+    product = make_product()
+    shipment = inventory_services.register_shipment(
+        arrival_date=timezone.localdate() - timedelta(days=1), lines=[{"product": product, "quantity": 10}]
+    )
+    inventory_services.void_shipment(shipment.pk)
+
+    assert_not_deleted(api, product)
+    assert api.patch(detail(product.pk), {"is_active": False}, format="json").status_code == 200
+
+
+def test_no_se_elimina_un_producto_con_un_ajuste(api, make_product):
+    assert_not_deleted(api, make_product(stock=25))
