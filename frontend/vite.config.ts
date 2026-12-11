@@ -9,12 +9,17 @@ const backendUrl = process.env.BACKEND_URL ?? 'http://localhost:8000'
 // URI de retorno de Google sobre el mismo origen que usa el navegador.
 const toBackend = { target: backendUrl, changeOrigin: false }
 
+// Host del acceso remoto por HTTPS (ver README, "Acceso remoto"). Vite
+// rechaza cualquier Host que no sea localhost o una IP si no está en la lista.
+const remoteHost = process.env.REMOTE_HOST?.trim()
+
 export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
     port: 5173,
     strictPort: true,
+    allowedHosts: remoteHost ? [remoteHost] : [],
     proxy: {
       '/api': toBackend,
       '/_allauth': toBackend,

@@ -38,6 +38,16 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = ["localhost", "backend"]
 CSRF_TRUSTED_ORIGINS = ["http://localhost:5173"]
 
+# Acceso remoto opcional por HTTPS (p. ej. `tailscale serve`, ver README).
+# El proxy termina TLS y avisa con X-Forwarded-Proto; así allauth arma la URI
+# de retorno de Google con https. Solo se confía en ese encabezado si hay
+# REMOTE_HOST, porque sin proxy delante cualquiera podría enviarlo.
+REMOTE_HOST = os.environ.get("REMOTE_HOST", "").strip()
+if REMOTE_HOST:
+    ALLOWED_HOSTS.append(REMOTE_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{REMOTE_HOST}")
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 # Sin django.contrib.admin: su ingreso con contraseña sería una puerta
 # alternativa al acceso con Google.
 INSTALLED_APPS = [

@@ -21,6 +21,7 @@ services:
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
+      REMOTE_HOST: ${REMOTE_HOST:-}
     volumes:
       - ./backend:/app
     depends_on:
@@ -37,6 +38,7 @@ services:
     build: ./frontend
     environment:
       BACKEND_URL: http://backend:8000
+      REMOTE_HOST: ${REMOTE_HOST:-}
     ports:
       - "5173:5173"
     volumes:

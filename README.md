@@ -113,6 +113,49 @@ Los permisos solicitados son solo `openid`, `email` y `profile`, que Google no c
 | `Error 403: access_denied` (en Google) | La app está en prueba y el correo no está entre los usuarios de prueba. |
 | "Esta cuenta de Google no tiene acceso" (en TPVision) | El correo no está en `ALLOWED_EMAILS`, o no se recreó el backend tras editar `.env`. |
 
+## Acceso remoto (Tailscale)
+
+Para entrar desde otro dispositivo sin dejar la aplicación abierta a internet. [Tailscale](https://tailscale.com/) une tus dispositivos en una red privada y `tailscale serve` publica `localhost:5173` solo dentro de ella, por HTTPS y con un nombre fijo. Los contenedores siguen corriendo en este equipo, con la misma recarga automática.
+
+1. Instalar Tailscale en este equipo e iniciar sesión:
+
+   ```bash
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up
+   ```
+
+   Instalarlo también en el dispositivo desde el que se va a entrar (celular o notebook), con la misma cuenta.
+
+2. En la [consola de Tailscale](https://login.tailscale.com/admin/dns), sección **DNS**, dejar activado **MagicDNS** y activar **HTTPS Certificates**.
+
+3. Publicar Vite dentro de la red privada (queda activo en segundo plano, también tras reiniciar):
+
+   ```bash
+   sudo tailscale serve --bg 5173
+   ```
+
+   El comando muestra la dirección, del tipo `https://mi-pc.tail1234.ts.net`. Para verla de nuevo: `tailscale serve status`. Para dejar de publicar: `sudo tailscale serve --https=443 off`.
+
+4. Poner ese nombre, sin `https://` ni barra, en `.env` y recrear los servicios:
+
+   ```bash
+   REMOTE_HOST=mi-pc.tail1234.ts.net
+   ```
+
+   ```bash
+   docker compose up -d
+   ```
+
+   Con esto Vite acepta ese host, Django lo admite en `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS`, y la URI de retorno de Google se arma con `https`.
+
+5. En el cliente OAuth de Google Cloud Console (ver [Credenciales de Google](#credenciales-de-google)) agregar, sin borrar los de `localhost`:
+   - Orígenes autorizados de JavaScript: `https://mi-pc.tail1234.ts.net`
+   - URI de redireccionamiento autorizados: `https://mi-pc.tail1234.ts.net/accounts/google/login/callback/`
+
+   Google puede tardar unos minutos en aplicar el cambio.
+
+El equipo tiene que quedar encendido y sin suspenderse. Si Google responde `redirect_uri_mismatch` con una URI que empieza con `http://`, `REMOTE_HOST` no coincide con el host por el que se entra o no se recrearon los servicios.
+
 ## Google Maps
 
 Las direcciones se ubican con **Geocoding API** y los kilómetros de las rutas se calculan con **Routes API** (`computeRouteMatrix`). Las llamadas las hace el backend con una key de servidor; el navegador nunca la recibe. Los enlaces "Ver en Google Maps" y "Abrir en Google Maps" usan Maps URLs, que no necesitan key ni tienen costo.
