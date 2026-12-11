@@ -114,7 +114,7 @@ describe('ruta En curso', () => {
     const done = screen.getByRole('region', { name: 'Completadas · 1' })
     expect(within(done).getByRole('listitem', { name: 'Parada 1: María José Pérez' })).toHaveTextContent('Entregado')
     expect(screen.getByRole('progressbar', { name: 'Paradas completadas' })).toHaveAccessibleDescription(
-      '1 de 3 · 1 entregadas',
+      '1 de 3 · 1 entregada',
     )
     expect(within(screen.getByRole('listitem', { name: 'Parada 2: Juan Soto' })).getByText('Siguiente')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Parada 2: Juan Soto' })).toHaveFocus())

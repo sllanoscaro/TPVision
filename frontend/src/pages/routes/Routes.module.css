@@ -140,7 +140,7 @@
   color: var(--color-text-muted);
 }
 
-.stops {
+.stopCount {
   grid-area: stops;
 }
 
@@ -169,9 +169,9 @@
   font-weight: var(--weight-semibold);
 }
 
-/* La tabla depende del ancho de su sección, no de la ventana: con menos de 48rem
-   las ocho columnas no caben y se queda en tarjetas. */
-@container route-list (width >= 48rem) {
+/* La tabla depende del ancho de su sección, no de la ventana: con menos de 56rem
+   las ocho columnas no caben sin partir fechas y montos, y se queda en tarjetas. */
+@container route-list (width >= 56rem) {
   .table thead {
     display: table-header-group;
   }
@@ -203,6 +203,12 @@
   .table .end,
   .row td.end {
     text-align: end;
+  }
+
+  /* Fechas, cantidades y montos no se parten; el vehículo absorbe el ancho. */
+  .date,
+  .row td.end {
+    white-space: nowrap;
   }
 
   .row:hover td,

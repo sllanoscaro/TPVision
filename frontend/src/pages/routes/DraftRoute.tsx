@@ -140,7 +140,8 @@ export function DraftRoute({ route, vehicles, onChange, onReload, announce, fail
     void run('start', () => startRoute(route.date), () => {
       // La vista En curso reemplaza a esta: el foco va a su avance cuando aparece.
       requestAnimationFrame(() => document.getElementById('route-progress-title')?.focus())
-      return `Comenzó el reparto: ${ordersText(route.stops.length, 'pasaron a En reparto')}.`
+      const moved = route.stops.length === 1 ? 'pasó a En reparto' : 'pasaron a En reparto'
+      return `Comenzó el reparto: ${ordersText(route.stops.length, moved)}.`
     })
   }
 
