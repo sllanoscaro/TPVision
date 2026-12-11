@@ -13,10 +13,11 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
 ## Qué incluye
 
 - **Acceso** con la cuenta de Google, limitado a los correos de `ALLOWED_EMAILS`.
-- **Clientes:** registro con celular chileno único (se normaliza a `+569XXXXXXXX`), dirección, comuna (Temuco o Padre Las Casas) y horario habitual de entrega; búsqueda por nombre o celular; desactivación de clientes con pedidos.
+- **Clientes:** registro con celular chileno único (se normaliza a `+569XXXXXXXX`), dirección, comuna (Temuco o Padre Las Casas) y horario habitual de entrega; búsqueda por nombre o celular; desactivación de clientes con pedidos. La dirección se ubica con Google y se confirma con una previsualización antes de guardarla; si Google no la encuentra, queda con ubicación pendiente y se puede filtrar para corregirla.
 - **Inventario:** catálogo de productos (marca, peso por bolsa y precio). El control de stock llegará en un change posterior.
 - **Pedidos:** líneas de productos con el precio del momento, cargo por despacho configurable y ajuste; estados Pendiente → Confirmado → En reparto → Entregado → Finalizado (más Cancelado y Reprogramado), pago independiente del estado, finalización automática al quedar entregado y pagado, e historial de cada cambio.
-- Rutas y Proyección aparecen en la navegación como "próximamente".
+- **Rutas:** origen de los despachos, precio del diésel y vehículos (capacidad y rendimiento); generación de la ruta de un día con los pedidos Confirmados, ordenados por franja y cercanía; sugerencia de vehículo según la carga; reordenar, quitar y agregar paradas; kilómetros y costo de combustible estimados; reparto con enlaces a Google Maps, marca de entregado o no entregado por parada, y al terminar, costo, cobrado y diferencia.
+- Proyección aparece en la navegación como "próximamente".
 
 ## Requisitos
 
@@ -38,6 +39,7 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
      `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`.
    - `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`: ver [Credenciales de Google](#credenciales-de-google).
    - `ALLOWED_EMAILS`: correos de Google con acceso, separados por coma. Si queda vacío, nadie puede ingresar.
+   - `GOOGLE_MAPS_API_KEY` (opcional): ver [Google Maps](#google-maps). Sin ella el resto de la aplicación funciona, pero las direcciones quedan con ubicación pendiente y no se pueden generar rutas, porque el origen necesita estar ubicado.
 
 3. Levantar los servicios:
 
@@ -111,6 +113,48 @@ Los permisos solicitados son solo `openid`, `email` y `profile`, que Google no c
 | `Error 403: access_denied` (en Google) | La app está en prueba y el correo no está entre los usuarios de prueba. |
 | "Esta cuenta de Google no tiene acceso" (en TPVision) | El correo no está en `ALLOWED_EMAILS`, o no se recreó el backend tras editar `.env`. |
 
+## Google Maps
+
+Las direcciones se ubican con **Geocoding API** y los kilómetros de las rutas se calculan con **Routes API** (`computeRouteMatrix`). Las llamadas las hace el backend con una key de servidor; el navegador nunca la recibe. Los enlaces "Ver en Google Maps" y "Abrir en Google Maps" usan Maps URLs, que no necesitan key ni tienen costo.
+
+Para obtener la key, en el mismo proyecto de Google Cloud de las credenciales de Google (los nombres de menús y botones son los de la consola en inglés):
+
+1. Asociar una cuenta de facturación al proyecto: Google Maps Platform la exige. No hay un crédito mensual general; cada servicio trae su propio uso mensual sin costo (por ejemplo, 10.000 eventos al mes en los servicios "Essentials" de Routes, como Compute Route Matrix). Los montos vigentes están en la lista de precios de Google Maps Platform.
+2. Abrir la página de **Geocoding API** y la de **Routes API** en la consola y hacer clic en **Enable** en cada una (si dice **Manage**, ya estaba habilitada).
+3. En **Google Maps Platform > Keys & Credentials**, hacer clic en **Create credentials > API key** y, en **Select API restrictions**, dejar solo **Geocoding API** y **Routes API**. Luego **Create**.
+   - Restricción de aplicación: Google recomienda restringir las keys de servidor por **IP addresses**, con la IP pública con que el servidor sale a internet. En un servidor con IP fija, usarla siempre. En desarrollo local con una IP que cambia, se puede dejar sin restricción de aplicación, pero entonces la key solo queda protegida por la restricción de API y las cuotas del paso 4: cualquier uso indebido se cobra al proyecto, así que no debe salir del `.env`.
+4. Limitar el gasto:
+   - En **Google Maps Platform > Quotas**, elegir cada API, la cuota por día, **Edit**, un valor bajo y **Submit request**. Las cuotas diarias se reinician a medianoche, hora del Pacífico. Esto es lo que corta el uso.
+   - En **Facturación**, crear un presupuesto bajo con alerta por correo. El presupuesto solo avisa: no detiene el uso.
+5. Agregar la key a `.env` sin que quede a la vista ni en el historial (zsh; en bash, `read -rsp "Pega la API key: " KEY`), y recrear el backend:
+
+   ```zsh
+   read -rs "KEY?Pega la API key: " && printf '\nGOOGLE_MAPS_API_KEY=%s\n' "$KEY" >> .env && unset KEY
+   docker compose up -d --force-recreate backend
+   ```
+
+6. Probar la key con una solicitud hecha a mano desde el contenedor del backend (no trae `curl`; la key se lee del entorno del contenedor). Debe imprimir `OK` y la dirección encontrada; con `REQUEST_DENIED`, el mensaje que la acompaña indica el motivo (API sin habilitar, key restringida o facturación):
+
+   ```bash
+   docker compose exec backend uv run python -c "import os,json,urllib.request,urllib.parse; q=urllib.parse.urlencode({'address':'Av. Alemania 0671, Temuco','components':'country:CL','language':'es','key':os.environ['GOOGLE_MAPS_API_KEY']}); r=json.load(urllib.request.urlopen('https://maps.googleapis.com/maps/api/geocode/json?'+q,timeout=10)); print(r['status'], r.get('error_message',''), [x['formatted_address'] for x in r.get('results',[])][:1])"
+   ```
+
+   Y con el código de la aplicación (si falta la key o Google la rechaza, muestra `MapsUnavailable` con el motivo):
+
+   ```bash
+   docker compose exec backend uv run python manage.py shell -c "from geo.google import geocode; print(geocode('Av. Alemania 0671', 'Temuco'))"
+   ```
+
+### Clientes que ya existían
+
+Los clientes registrados antes de esta versión quedan con ubicación pendiente. Para ubicarlos una vez (y copiar la ubicación a sus pedidos Pendientes y Confirmados con la misma dirección):
+
+```bash
+docker compose exec backend uv run python manage.py geocode_pending_customers
+```
+
+El comando no acepta resultados de otra comuna: los que Google no logra ubicar siguen pendientes y se corrigen desde **Clientes**, con el filtro "Solo con ubicación pendiente". Si Google no responde, se puede volver a ejecutar sin problemas.
+
 ## Pruebas
 
 Con los servicios levantados:
@@ -138,12 +182,14 @@ backend/
   customers/        Clientes: normalización del celular, búsqueda y API
   products/         Catálogo de productos y API
   orders/           Pedidos: modelos, reglas de estado (services.py), historial y API
+  geo/              Google Maps: ubicación de direcciones, previsualización y caché de distancias
+  dispatch/         Rutas: vehículos, configuración, generación, orden de paradas, costo y API
   conftest.py       Datos y clientes de prueba compartidos por pytest
 frontend/src/
   auth/             Sesión del usuario y protección de las rutas
   components/       Componentes compartidos (botones, campos, diálogos, insignias de estado…)
   lib/              Llamadas a la API, formatos (montos, fechas) y hooks
-  pages/            Pantallas: customers/, inventory/ y orders/
+  pages/            Pantallas: customers/, inventory/, orders/ y routes/
   styles/           Tokens de diseño (colores, espacios, tipografía) y estilos globales
   test/             Utilidades de prueba (backend simulado, datos de ejemplo)
 openspec/           Especificaciones y changes de OpenSpec
@@ -151,4 +197,4 @@ compose.yaml        Servicios db, backend y frontend
 .env.example        Variables de entorno documentadas (copiar a .env)
 ```
 
-Las reglas de negocio de los pedidos viven en el backend (`orders/services.py`): la API informa en cada pedido las transiciones permitidas (`allowed_transitions`) y los campos editables (`editable_fields`), y el frontend muestra las acciones a partir de ellos.
+Las reglas de negocio de los pedidos viven en el backend (`orders/services.py`): la API informa en cada pedido las transiciones permitidas (`allowed_transitions`) y los campos editables (`editable_fields`), y el frontend muestra las acciones a partir de ellos. Las rutas siguen el mismo criterio (`dispatch/services.py` y `allowed_actions`).

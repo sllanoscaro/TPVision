@@ -2,6 +2,9 @@ import { FloppyDisk, Package, Plus, Trash } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { AddressPreview } from '../../components/AddressPreview'
+import { CONFIRM_REQUIRED, currentDecision, locationInput } from '../../lib/locationDecision'
+import type { LocationDecision } from '../../lib/locationDecision'
 import { Button } from '../../components/Button'
 import { ButtonLink } from '../../components/ButtonLink'
 import { EmptyState } from '../../components/EmptyState'
@@ -16,6 +19,7 @@ import type { FieldErrors } from '../../lib/api'
 import { COMMUNES, getCustomer } from '../../lib/customers'
 import type { Commune, Customer } from '../../lib/customers'
 import { isWeekend, suggestWindow } from '../../lib/delivery'
+import type { Located } from '../../lib/geo'
 import { flash } from '../../lib/flash'
 import { formatCLP, parseAmount } from '../../lib/format'
 import {
@@ -26,7 +30,7 @@ import {
   toOrderCustomer,
   updateOrder,
 } from '../../lib/orders'
-import type { EditableField, OrderCustomer, OrderDetail, OrderInput } from '../../lib/orders'
+import type { EditableField, OrderChanges, OrderCustomer, OrderDetail, OrderInput } from '../../lib/orders'
 import { listProducts } from '../../lib/products'
 import type { Product } from '../../lib/products'
 import { summaryItems, useForm } from '../../lib/useForm'
@@ -43,10 +47,19 @@ type Line = {
   saved?: { product: number; quantity: number; unitPrice: number; label: string }
 }
 
+/** Dirección de partida: la habitual del cliente (pedido nuevo) o la guardada del pedido. */
+type Place = { address: string; commune: Commune; saved: Located }
+
 type Values = {
   customer: OrderCustomer | null
+  /** Contra qué se compara la dirección para saber si hay que ubicarla. */
+  base: Place | null
   address: string
   commune: Commune | ''
+  /** Ubicación confirmada o pendiente de la dirección escrita (ver AddressPreview). */
+  location: LocationDecision | null
+  /** Al editar: la dirección ubicada pasa también a ser la habitual del cliente. */
+  update_customer: boolean
   delivery_date: string
   window_from: string
   window_to: string
@@ -69,6 +82,18 @@ let nextKey = 0
 const newLine = (fields: Partial<Line> = {}): Line => ({ key: `line-${nextKey++}`, product: '', quantity: '', ...fields })
 
 const time = (value: string | null) => (value ? value.slice(0, 5) : '')
+
+const placeOf = (source: Located & { address: string; commune: Commune }): Place => ({
+  address: source.address,
+  commune: source.commune,
+  saved: source,
+})
+
+/** La dirección difiere de la de partida: hay que ubicarla antes de guardar. */
+function needsLocation(values: Values): boolean {
+  const { base } = values
+  return !base || values.address.trim() !== base.address || values.commune !== base.commune
+}
 
 const INCOMPLETE_WINDOW = 'Ingresa la hora de inicio y la de término de la franja.'
 const INVALID_WINDOW = 'La franja no es válida: la hora de inicio debe ser anterior a la de término.'
@@ -97,6 +122,15 @@ function makeValidate(products: Product[], rules: Rules) {
     if (!values.customer) errors.customer = ['Elige un cliente.']
     if (!values.address.trim()) errors.address = ['Ingresa la dirección de entrega.']
     if (!values.commune) errors.commune = ['Elige la comuna.']
+    if (
+      values.customer &&
+      values.address.trim() &&
+      values.commune &&
+      (rules.can('address') || rules.can('commune')) &&
+      needsLocation(values) &&
+      !currentDecision(values.location, values.address, values.commune)
+    )
+      errors.location = [CONFIRM_REQUIRED]
     if (rules.needsDelivery && !values.delivery_date) errors.delivery_date = [NEEDS_DELIVERY]
     const { window_from: from, window_to: to } = values
     if (Boolean(from) !== Boolean(to)) errors[from ? 'window_to' : 'window_from'] = [INCOMPLETE_WINDOW]
@@ -154,8 +188,11 @@ function NewOrderPage() {
             rules={{ isNew: true, can: () => true, addBagsOnly: false, needsDelivery: false }}
             initial={{
               customer: customer?.is_active ? toOrderCustomer(customer) : null,
+              base: customer?.is_active ? placeOf(customer) : null,
               address: customer?.is_active ? customer.address : '',
               commune: customer?.is_active ? customer.commune : '',
+              location: null,
+              update_customer: false,
               delivery_date: '',
               window_from: '',
               window_to: '',
@@ -215,8 +252,11 @@ function EditOrder({ order, products, focusField }: { order: OrderDetail; produc
       focusField={focusField}
       initial={{
         customer: order.customer,
+        base: placeOf(order),
         address: order.address,
         commune: order.commune,
+        location: null,
+        update_customer: false,
         delivery_date: order.delivery_date ?? '',
         window_from: time(order.window_from),
         window_to: time(order.window_to),
@@ -270,6 +310,8 @@ function OrderForm({
   const windowHintId = useId()
   const { subtotal, fee, adjustment, total } = amounts(values, products)
   const can = rules.can
+  const canLocate = can('address') || can('commune')
+  const decision = currentDecision(values.location, values.address, values.commune)
 
   const applySuggestion = (customer: OrderCustomer | null, date: string) => {
     if (!can('window_from') || !customer || !date) return
@@ -291,6 +333,7 @@ function OrderForm({
     setValue('customer', customer ? toOrderCustomer(customer) : null)
     if (customer) {
       // La dirección y la comuna se copian del cliente; se pueden cambiar para este pedido.
+      setValue('base', placeOf(customer))
       setValue('address', customer.address)
       setValue('commune', customer.commune)
       applySuggestion(toOrderCustomer(customer), values.delivery_date)
@@ -319,15 +362,20 @@ function OrderForm({
       window_to: values.window_to || null,
       delivery_fee: fee,
       adjustment,
+      ...(decision ? locationInput(decision) : {}),
     }
     setSaving(true)
     try {
       if (order) {
         // Solo se envía lo que el estado permite cambiar.
-        const changes: Partial<OrderInput> = {}
+        const changes: OrderChanges = {}
         if (can('lines')) changes.lines = lines
         for (const field of ['address', 'commune', 'delivery_date', 'window_from', 'window_to', 'delivery_fee', 'adjustment'] as const) {
           if (can(field)) Object.assign(changes, { [field]: input[field] })
+        }
+        if (decision && canLocate) {
+          Object.assign(changes, locationInput(decision))
+          if (values.update_customer) changes.update_customer_address = true
         }
         const saved = await updateOrder(order.id, changes)
         navigate(`/pedidos/${saved.id}`, flash(`Se guardaron los cambios del pedido #${saved.id}.`))
@@ -337,8 +385,10 @@ function OrderForm({
       }
     } catch (failure) {
       setSaving(false)
-      if (failure instanceof ApiError && Object.keys(failure.fieldErrors).length) form.setServerErrors(failure.fieldErrors)
-      else
+      if (failure instanceof ApiError && Object.keys(failure.fieldErrors).length) {
+        const { location_token: locationErrors, ...fieldErrors } = failure.fieldErrors
+        form.setServerErrors(locationErrors ? { ...fieldErrors, location: locationErrors } : fieldErrors)
+      } else
         form.setServerErrors({
           [FORM_ERRORS]: [failure instanceof ApiError ? failure.message : 'No se pudo conectar con el servidor. Inténtalo de nuevo.'],
         })
@@ -349,6 +399,7 @@ function OrderForm({
     'customer',
     'address',
     'commune',
+    'location',
     'delivery_date',
     'window_from',
     'window_to',
@@ -434,6 +485,38 @@ function OrderForm({
             </p>
           )}
         </fieldset>
+        {canLocate && values.customer && (
+          <AddressPreview
+            id={fieldId('location')}
+            addressInputId={fieldId('address')}
+            address={values.address}
+            commune={values.commune}
+            decision={values.location}
+            onDecision={(next) => setValue('location', next)}
+            required={needsLocation(values)}
+            saved={values.base?.saved}
+            error={error('location')}
+          />
+        )}
+        {!rules.isNew && canLocate && decision && (
+          <div>
+            <label className={formStyles.checkbox}>
+              <input
+                type="checkbox"
+                name="update_customer"
+                checked={values.update_customer}
+                aria-describedby={`${fieldId('update_customer')}-hint`}
+                onChange={(event) => setValue('update_customer', event.target.checked)}
+              />
+              Actualizar también la dirección habitual del cliente
+            </label>
+            <p id={`${fieldId('update_customer')}-hint`} className={formStyles.hint}>
+              {values.update_customer
+                ? `${values.customer?.name ?? 'El cliente'} quedará con esta dirección y sus próximos pedidos la copiarán. Sus otros pedidos no cambian.`
+                : 'Sin marcar, solo cambia la dirección de este pedido.'}
+            </p>
+          </div>
+        )}
         <Field
           id={fieldId('delivery_date')}
           name="delivery_date"

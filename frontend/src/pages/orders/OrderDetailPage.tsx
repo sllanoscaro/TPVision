@@ -7,6 +7,7 @@ import {
   PencilSimple,
   Plus,
   Truck,
+  WarningCircle,
   XCircle,
 } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
@@ -19,12 +20,14 @@ import { ConfirmDialog } from '../../components/Dialog'
 import { Flash } from '../../components/Flash'
 import formStyles from '../../components/Form.module.css'
 import { LoadState } from '../../components/LoadState'
+import { MapsLink } from '../../components/MapsLink'
 import { PageHeader } from '../../components/PageHeader'
 import { StatusBadge } from '../../components/StatusBadge'
 import { ApiError } from '../../lib/api'
 import { communeLabel, formatPhone } from '../../lib/customers'
 import { flash } from '../../lib/flash'
 import { formatCLP, formatDateTime, formatInteger, formatLongDate, formatWindow } from '../../lib/format'
+import { locationUrl } from '../../lib/maps'
 import { getOrder, setOrderPaid, STATUS_LABELS, transitionOrder } from '../../lib/orders'
 import type { OrderDetail, OrderEvent, OrderStatus } from '../../lib/orders'
 import { ordersListPath } from '../../lib/ordersList'
@@ -315,8 +318,11 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
             </div>
             <div>
               <dt>Dirección</dt>
-              <dd>
-                {order.address}, {communeLabel(order.commune)}
+              <dd className={styles.address}>
+                <span>
+                  {order.address}, {communeLabel(order.commune)}
+                </span>
+                <OrderLocation order={order} editPath={editPath} />
               </dd>
             </div>
             <div>
@@ -380,6 +386,27 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
         <p>Cancelado es un estado final: el pedido se conserva en el historial, pero ya no se puede retomar.</p>
       </ConfirmDialog>
     </div>
+  )
+}
+
+/** Enlace a Google Maps del pedido ubicado, o el aviso de ubicación pendiente con el acceso para corregirla. */
+function OrderLocation({ order, editPath }: { order: OrderDetail; editPath: string }) {
+  if (order.location_status === 'LOCATED' && order.latitude && order.longitude)
+    return <MapsLink href={locationUrl(order.latitude, order.longitude)} />
+  const canFix = order.editable_fields.includes('address')
+  return (
+    <span className={styles.pendingLocation}>
+      <span className={styles.warning}>
+        <WarningCircle weight="bold" aria-hidden="true" />
+        Ubicación pendiente: el pedido no entrará en una ruta hasta corregir la dirección.
+      </span>
+      {canFix && (
+        <ButtonLink to={editPath} state={{ focus: 'order-location' }} variant="secondary">
+          <PencilSimple aria-hidden="true" />
+          Corregir la dirección
+        </ButtonLink>
+      )}
+    </span>
   )
 }
 

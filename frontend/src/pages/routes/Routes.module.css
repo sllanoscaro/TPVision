@@ -1,0 +1,492 @@
+/* Rutas: configuración, lista y detalle. */
+.settings {
+  display: grid;
+  gap: var(--space-5);
+  max-inline-size: 48rem;
+}
+
+.block {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  min-inline-size: 0;
+}
+
+.blockHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.blockTitle {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.listSection {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  container: route-list / inline-size;
+}
+
+.todayLink {
+  border-color: var(--color-primary);
+}
+
+.todayEmpty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.negative {
+  color: var(--color-danger);
+}
+
+/* Teléfono: cada fila de la tabla es una tarjeta (igual que la lista de pedidos). */
+.table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* En tarjetas la cabecera sale del layout y del árbol de accesibilidad: las
+   celdas que lo necesitan llevan su etiqueta (data-label) y así no se anuncia
+   dos veces. */
+.table thead {
+  display: none;
+}
+
+.table tbody {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'date status'
+    'vehicle vehicle'
+    'stops km';
+  gap: var(--space-1) var(--space-3);
+  min-block-size: var(--target-size);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.row:hover,
+.row:focus-within {
+  border-color: var(--color-primary);
+}
+
+.row td {
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.date {
+  grid-area: date;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+/* El enlace cubre toda la fila: una sola área táctil. */
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.status {
+  grid-area: status;
+  justify-self: end;
+}
+
+.vehicle {
+  grid-area: vehicle;
+  color: var(--color-text-muted);
+}
+
+.stops {
+  grid-area: stops;
+}
+
+.km {
+  grid-area: km;
+  text-align: end;
+}
+
+/* En la tarjeta, costo, cobrado y diferencia van con su etiqueta. */
+.money {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.money::before {
+  content: attr(data-label);
+  color: var(--color-text-muted);
+}
+
+.row td.money {
+  grid-column: 1 / -1;
+}
+
+.row td.money:last-child {
+  font-weight: var(--weight-semibold);
+}
+
+/* La tabla depende del ancho de su sección, no de la ventana: con menos de 48rem
+   las ocho columnas no caben y se queda en tarjetas. */
+@container route-list (width >= 48rem) {
+  .table thead {
+    display: table-header-group;
+  }
+
+  .table tbody {
+    display: table-row-group;
+  }
+
+  .row {
+    display: table-row;
+    background: none;
+    border: 0;
+  }
+
+  .table th,
+  .row td {
+    padding: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .table th {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+
+  .table .end,
+  .row td.end {
+    text-align: end;
+  }
+
+  .row:hover td,
+  .row:focus-within td {
+    background: var(--color-surface);
+  }
+
+  .date {
+    font-size: var(--text-base);
+  }
+
+  .vehicle {
+    color: inherit;
+  }
+
+  .money {
+    display: table-cell;
+  }
+
+  .money::before {
+    content: none;
+  }
+}
+
+/* --- Detalle de la ruta ---------------------------------------------------- */
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Vacía sigue en el árbol (para que se anuncie al llenarse), pero sin ocupar lugar. */
+.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+}
+
+.problem:empty {
+  padding: 0;
+  border: 0;
+}
+
+.detail {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 48rem;
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.warning,
+.dangerNote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-warning);
+  overflow-wrap: anywhere;
+}
+
+.dangerNote,
+.danger {
+  color: var(--color-danger);
+}
+
+.warning svg,
+.dangerNote svg,
+.noticeTitle svg,
+.problem svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex-shrink: 0;
+  margin-block-start: 0.1em;
+}
+
+.figures {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-medium);
+}
+
+.load {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.loadRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter {
+  inline-size: 100%;
+  block-size: 0.75rem;
+  accent-color: var(--color-primary);
+}
+
+.notice {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-lg);
+  background: var(--color-warning-soft);
+}
+
+.noticeTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.noticeList {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.noticeItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  padding-block-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.stops {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.stop {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.nextStop {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.doneStop {
+  opacity: 0.85;
+}
+
+.stopHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.position {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.stopTitle {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.stopTitle:focus {
+  outline: none;
+}
+
+.stopTitle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.blockTitle:focus {
+  outline: none;
+}
+
+.blockTitle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Subir y bajar: 44 px y separados para el pulgar. */
+.reorder {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.reorder button {
+  min-inline-size: var(--target-size);
+  min-block-size: var(--target-size);
+}
+
+.stopActions,
+.outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.outcome {
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+}
+
+.phoneLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-size);
+  color: var(--color-primary);
+}
+
+.phoneLink svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.mapsLinks {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.startRow {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}

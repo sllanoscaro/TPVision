@@ -62,6 +62,10 @@ class OrderSerializer(serializers.ModelSerializer):
             "customer",
             "address",
             "commune",
+            "latitude",
+            "longitude",
+            "formatted_address",
+            "location_status",
             "delivery_date",
             "window_from",
             "window_to",
@@ -165,6 +169,13 @@ class OrderWriteSerializer(serializers.Serializer):
         max_value=10_000_000,
         error_messages={"invalid": AMOUNT_INVALID},
     )
+
+    # Dirección distinta de la del cliente: token de una previsualización
+    # confirmada o ubicación pendiente (ver orders.services).
+    location_token = serializers.CharField(required=False, allow_blank=True)
+    location_pending = serializers.BooleanField(required=False, default=False)
+    # Solo al editar: la dirección corregida pasa también al cliente.
+    update_customer_address = serializers.BooleanField(required=False, default=False)
 
     def validate_customer(self, customer: Customer) -> Customer:
         if self.instance is not None and customer.pk != self.instance.customer_id:

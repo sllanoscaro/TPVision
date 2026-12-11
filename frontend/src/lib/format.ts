@@ -36,6 +36,23 @@ export function formatWeight(kg: number): string {
   return `${weight.format(kg)} kg`
 }
 
+/** 10 km/l · 7,5 km/l */
+export function formatKmPerLiter(value: number | string): string {
+  return `${weight.format(Number(value))} km/l`
+}
+
+/** 38,4 km (desde metros) */
+export function formatKm(meters: number): string {
+  return `${new Intl.NumberFormat('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(meters / 1000)} km`
+}
+
+/** "10,5" o "10.5" → 10.5; null si no es un número decimal positivo o cero. */
+export function parseDecimal(text: string): number | null {
+  const normalized = text.trim().replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(normalized)) return null
+  return Number(normalized)
+}
+
 /** "2026-12-17" como fecha local (sin el corrimiento de zona horaria de `new Date(iso)`). */
 export function parseISODate(iso: string): Date {
   const [year, month, day] = iso.split('-').map(Number)

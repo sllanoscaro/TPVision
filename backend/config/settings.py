@@ -56,6 +56,8 @@ INSTALLED_APPS = [
     "customers",
     "products",
     "orders",
+    "geo",
+    "dispatch",
 ]
 
 MIDDLEWARE = [
@@ -160,6 +162,11 @@ SOCIALACCOUNT_PROVIDERS = {
 ACCOUNT_EMAIL_VERIFICATION = "none"  # Google ya verifica el correo.
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*"]
+
+# --- Google Maps Platform ---------------------------------------------------
+# Key restringida a Geocoding API y Routes API. Vacía = la aplicación sigue
+# funcionando y las direcciones quedan con ubicación pendiente.
+GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "")
 
 # --- Django REST Framework ---------------------------------------------------
 REST_FRAMEWORK = {

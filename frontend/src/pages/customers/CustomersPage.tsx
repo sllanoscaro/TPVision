@@ -1,4 +1,4 @@
-import { MagnifyingGlass, Plus, Users } from '@phosphor-icons/react'
+import { MagnifyingGlass, MapPin, Plus, Users } from '@phosphor-icons/react'
 import { useEffect, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ButtonLink } from '../../components/ButtonLink'
@@ -20,6 +20,7 @@ export function CustomersPage() {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
   const showInactive = params.get('desactivados') === '1'
+  const onlyPending = params.get('ubicacion') === 'pendiente'
   const [text, setText] = useState(q)
   const searchId = useId()
 
@@ -40,18 +41,21 @@ export function CustomersPage() {
     return () => clearTimeout(timer)
   }, [text, q, setParams])
 
-  const toggleInactive = (checked: boolean) =>
+  const toggle = (name: string, value: string) => (checked: boolean) =>
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
-        if (checked) next.set('desactivados', '1')
-        else next.delete('desactivados')
+        if (checked) next.set(name, value)
+        else next.delete(name)
         return next
       },
       { replace: true },
     )
 
-  const customers = useResource(() => listCustomers({ q, includeInactive: showInactive }), `${q}|${showInactive}`)
+  const customers = useResource(
+    () => listCustomers({ q, includeInactive: showInactive, locationPending: onlyPending }),
+    `${q}|${showInactive}|${onlyPending}`,
+  )
 
   return (
     <div className={styles.page}>
@@ -84,21 +88,48 @@ export function CustomersPage() {
           />
         </div>
         <label className={formStyles.checkbox}>
-          <input type="checkbox" checked={showInactive} onChange={(event) => toggleInactive(event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={showInactive}
+            onChange={(event) => toggle('desactivados', '1')(event.target.checked)}
+          />
           Mostrar clientes desactivados
+        </label>
+        <label className={formStyles.checkbox}>
+          <input
+            type="checkbox"
+            checked={onlyPending}
+            onChange={(event) => toggle('ubicacion', 'pendiente')(event.target.checked)}
+          />
+          Solo con ubicación pendiente
         </label>
       </search>
 
       <LoadState resource={customers}>
-        {(list) => <CustomerList customers={list} searching={Boolean(q)} />}
+        {(list) => <CustomerList customers={list} searching={Boolean(q)} onlyPending={onlyPending} />}
       </LoadState>
     </div>
   )
 }
 
-function CustomerList({ customers, searching }: { customers: Customer[]; searching: boolean }) {
+function CustomerList({
+  customers,
+  searching,
+  onlyPending,
+}: {
+  customers: Customer[]
+  searching: boolean
+  onlyPending: boolean
+}) {
   const count = customers.length === 1 ? '1 cliente' : `${customers.length} clientes`
   if (customers.length === 0) {
+    if (onlyPending && !searching) {
+      return (
+        <EmptyState icon={MapPin} title="Todos los clientes están ubicados">
+          No hay clientes con ubicación pendiente.
+        </EmptyState>
+      )
+    }
     return searching ? (
       <>
         <p className="visually-hidden" role="status">
@@ -138,6 +169,11 @@ function CustomerList({ customers, searching }: { customers: Customer[]; searchi
               <span className={styles.cardTop}>
                 <span className={styles.cardTitle}>{customer.name}</span>
                 {!customer.is_active && <Tag>Desactivado</Tag>}
+                {customer.location_status === 'PENDING' && (
+                  <Tag tone="warning" icon={MapPin}>
+                    Ubicación pendiente
+                  </Tag>
+                )}
               </span>
               <span className={styles.meta}>
                 <span>{formatPhone(customer.phone)}</span>

@@ -1,6 +1,8 @@
 from django.db import models
 from django.db.models import F, Q
 
+from geo.models import Located, location_is_consistent
+
 from .normalization import normalize_search
 
 
@@ -20,7 +22,7 @@ def window_is_valid(prefix: str) -> Q:
     return both_empty | ordered
 
 
-class Customer(models.Model):
+class Customer(Located):
     name = models.CharField("nombre", max_length=120)
     # Nombre en minúsculas y sin tildes, para buscar "jose" y encontrar "José".
     name_search = models.CharField(max_length=120, editable=False, db_index=True)
@@ -46,6 +48,7 @@ class Customer(models.Model):
             ),
             models.CheckConstraint(condition=window_is_valid("weekday"), name="customer_weekday_window"),
             models.CheckConstraint(condition=window_is_valid("weekend"), name="customer_weekend_window"),
+            models.CheckConstraint(condition=location_is_consistent(), name="customer_location_consistent"),
         ]
 
     def __str__(self) -> str:

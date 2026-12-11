@@ -64,7 +64,7 @@ describe('estructura y navegación', () => {
 
   it('una sección no implementada indica que estará disponible próximamente', async () => {
     mockBackend('authenticated')
-    const { user } = renderApp('/rutas')
+    const { user } = renderApp('/proyeccion')
 
     expect(await screen.findByText('Esta sección estará disponible próximamente.')).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Volver a Inicio' }))
@@ -75,11 +75,14 @@ describe('estructura y navegación', () => {
     ['/pedidos', 'Pedidos'],
     ['/clientes', 'Clientes'],
     ['/inventario', 'Inventario'],
+    ['/rutas', 'Rutas'],
   ])('%s ya tiene contenido y no muestra el aviso de próximamente', async (path, name) => {
     mockBackend('authenticated', {
       'GET /api/orders/': () => [],
       'GET /api/customers/': () => [],
       'GET /api/products/': () => [],
+      'GET /api/routes/': () => [],
+      'GET /api/settings/dispatch/': () => ({ origin_located: false, diesel_price: null }),
     })
     renderApp(path)
 
@@ -87,18 +90,15 @@ describe('estructura y navegación', () => {
     expect(screen.queryByText('Esta sección estará disponible próximamente.')).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['/rutas', 'Rutas'],
-    ['/proyeccion', 'Proyección'],
-  ])('%s sigue indicando que estará disponible próximamente', async (path, name) => {
+  it('Proyección sigue indicando que estará disponible próximamente', async () => {
     mockBackend('authenticated')
-    renderApp(path)
+    renderApp('/proyeccion')
 
-    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Proyección' })).toBeInTheDocument()
     expect(screen.getByText('Esta sección estará disponible próximamente.')).toBeInTheDocument()
   })
 
-  it('en Inicio, solo Rutas y Proyección llevan la marca "Próximamente"', async () => {
+  it('en Inicio, solo Proyección lleva la marca "Próximamente"', async () => {
     mockBackend('authenticated')
     renderApp('/')
     const tiles = within(await screen.findByRole('list', { name: 'Accesos a las secciones' })).getAllByRole('link')
@@ -107,7 +107,7 @@ describe('estructura y navegación', () => {
       'Pedidos',
       'Clientes',
       'Inventario',
-      'Rutas, Próximamente',
+      'Rutas',
       'Proyección, Próximamente',
     ])
   })

@@ -191,3 +191,23 @@
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
+
+.address,
+.pendingLocation {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-warning);
+}
+
+.warning svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex-shrink: 0;
+}

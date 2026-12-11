@@ -1,5 +1,6 @@
 import { apiRequest, query } from './api'
 import type { UsualSchedule } from './delivery'
+import type { LocationInput, Located } from './geo'
 
 export type Commune = 'TEMUCO' | 'PLC'
 
@@ -12,7 +13,7 @@ export function communeLabel(value: Commune): string {
   return COMMUNES.find((commune) => commune.value === value)?.label ?? value
 }
 
-export type Customer = UsualSchedule & {
+export type Customer = UsualSchedule & Located & {
   id: number
   name: string
   /** Siempre +569XXXXXXXX. */
@@ -26,15 +27,22 @@ export type Customer = UsualSchedule & {
 
 export type CustomerInput = Pick<Customer, 'name' | 'phone' | 'address' | 'commune' | keyof UsualSchedule> & {
   is_active?: boolean
-}
+} & Partial<LocationInput>
 
 /** Cliente dueño de un celular repetido (respuesta 400 de alta o edición). */
 export type DuplicateOf = { id: number; name: string; is_active: boolean }
 
 const URL = '/api/customers/'
 
-export function listCustomers(params: { q?: string; includeInactive?: boolean } = {}) {
-  return apiRequest<Customer[]>(URL + query({ q: params.q?.trim(), include_inactive: params.includeInactive }))
+export function listCustomers(params: { q?: string; includeInactive?: boolean; locationPending?: boolean } = {}) {
+  return apiRequest<Customer[]>(
+    URL +
+      query({
+        q: params.q?.trim(),
+        include_inactive: params.includeInactive,
+        location: params.locationPending ? 'pending' : undefined,
+      }),
+  )
 }
 
 export function getCustomer(id: number | string) {

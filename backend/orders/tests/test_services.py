@@ -93,7 +93,7 @@ def test_cargo_distinto_en_un_pedido(new_order):
 
 
 def test_entrega_en_otra_direccion_no_cambia_al_cliente(new_order, customer):
-    order = new_order(address="Los Aromos 45 (casa de la hija)", commune="PLC")
+    order = new_order(address="Los Aromos 45 (casa de la hija)", commune="PLC", location_pending=True)
 
     customer.refresh_from_db()
     assert (order.address, order.commune) == ("Los Aromos 45 (casa de la hija)", "PLC")
@@ -338,6 +338,7 @@ def test_en_pendiente_y_confirmado_se_edita_todo(new_order, pellet, make_product
             "delivery_fee": 0,
             "adjustment": 500,
         },
+        location_pending=True,
     )
 
     order.refresh_from_db()
