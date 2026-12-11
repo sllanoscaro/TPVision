@@ -77,7 +77,8 @@ export function ActiveRoute({ route, onChange, announce, fail }: Props) {
           <div className={styles.loadRow}>
             <label htmlFor="route-progress">Paradas completadas</label>
             <span id="route-progress-text">
-              {formatInteger(done.length)} de {formatInteger(route.stops.length)} · {formatInteger(delivered)} entregadas
+              {formatInteger(done.length)} de {formatInteger(route.stops.length)} · {formatInteger(delivered)}{' '}
+              {delivered === 1 ? 'entregada' : 'entregadas'}
             </span>
           </div>
           <progress

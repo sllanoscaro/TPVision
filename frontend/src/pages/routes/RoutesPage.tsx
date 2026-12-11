@@ -180,7 +180,7 @@ function RouteTable({ title, routes }: { title: string; routes: RouteSummary[] }
                 <RouteStatusBadge status={route.status} />
               </td>
               <td className={styles.vehicle}>{route.vehicle?.name ?? 'Sin vehículo'}</td>
-              <td className={`${styles.stops} ${styles.end}`}>{stopsText(route.stop_count)}</td>
+              <td className={`${styles.stopCount} ${styles.end}`}>{stopsText(route.stop_count)}</td>
               <td className={`${styles.km} ${styles.end}`}>{kmText(route)}</td>
               <td className={`${styles.money} ${styles.end}`} data-label="Costo">
                 {costText(route)}
