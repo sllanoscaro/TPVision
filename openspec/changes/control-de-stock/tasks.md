@@ -2,7 +2,7 @@
 
 ## 1. Preparación
 
-- [ ] 1.1 Trabajar en la rama `feature/control-de-stock`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
+- [x] 1.1 Trabajar en la rama `feature/control-de-stock`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
 - [x] 1.2 Crear la app de Django `inventory` y registrarla en `INSTALLED_APPS` y sus URLs bajo `/api/` en `config/urls.py`. Verificar que `docker compose exec backend uv run python manage.py check` termina sin errores
 
 ## 2. Modelos y cálculo del stock (backend)
@@ -60,7 +60,7 @@
   - las cifras en Inventario después de cada paso, y los enlaces a Pedidos.
 
   Verificar en 390 px, en tablet y en escritorio, con teclado y sin errores propios en la consola. Al terminar, restaurar la base desde un respaldo tomado antes
-- [ ] 7.2 Actualizar `README.md` con la app `inventory`, sus endpoints y el primer uso (conteo inicial). Verificar que los comandos documentados funcionan tal como están escritos
+- [x] 7.2 Actualizar `README.md` con la app `inventory`, sus endpoints y el primer uso (conteo inicial). Verificar que los comandos documentados funcionan tal como están escritos
 - [ ] 7.3 Verificar que `openspec validate control-de-stock --strict`, `uv run pytest`, `npm test`, `npm run lint` y `npm run build` pasan sin errores
 
 ## Workflow follow-up
