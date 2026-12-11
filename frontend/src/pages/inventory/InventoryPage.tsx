@@ -1,6 +1,7 @@
-import { CheckCircle, FloppyDisk, Package, Plus, Trash } from '@phosphor-icons/react'
+import { CheckCircle, ClipboardText, FloppyDisk, Package, PencilSimple, Plus, Trash, Truck, WarningCircle } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
 import { Button } from '../../components/Button'
 import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { EmptyState } from '../../components/EmptyState'
@@ -13,39 +14,94 @@ import { PageHeader } from '../../components/PageHeader'
 import { Tag } from '../../components/StatusBadge'
 import { ApiError, FORM_ERRORS } from '../../lib/api'
 import type { FieldErrors } from '../../lib/api'
-import { formatCLP, parseAmount } from '../../lib/format'
+import { bagsText, formatCLP, formatInteger, parseAmount } from '../../lib/format'
+import { getStock, stockByProduct } from '../../lib/inventory'
+import type { StockLevel } from '../../lib/inventory'
 import { createProduct, deleteProduct, listProducts, updateProduct } from '../../lib/products'
 import type { Product, ProductInput } from '../../lib/products'
 import { summaryItems, useForm } from '../../lib/useForm'
 import { useResource } from '../../lib/useResource'
 import listStyles from '../List.module.css'
+import { CountForm } from './CountForm'
+import styles from './Inventory.module.css'
+import { Movements } from './Movements'
+import { ShipmentForm } from './ShipmentForm'
 
-/** Diálogo abierto: alta (`'new'`) o edición de un producto. */
-type Editing = 'new' | Product | null
+/** Diálogo abierto en la página. */
+type Open =
+  | { kind: 'product'; product?: Product }
+  | { kind: 'shipment' }
+  | { kind: 'count'; product?: number }
+  | null
+
+const COMMITTED = 'CONFIRMED,RESCHEDULED'
+const DISPATCHED = 'OUT_FOR_DELIVERY,DELIVERED,FINALIZED'
+const ZERO: StockLevel = { product_id: 0, in_warehouse: 0, committed: 0, available: 0, dispatched: 0 }
+
+/** Un producto desactivado sin bolsas en bodega ni comprometidas no muestra su stock. */
+const showsStock = (product: Product, level: StockLevel) =>
+  product.is_active || level.in_warehouse !== 0 || level.committed !== 0
 
 export function InventoryPage() {
   const products = useResource(() => listProducts())
-  const [editing, setEditing] = useState<Editing>(null)
+  const stock = useResource(() => getStock())
+  const [open, setOpen] = useState<Open>(null)
   const [message, setMessage] = useState('')
+  const [version, setVersion] = useState(0)
 
-  const done = (text: string) => {
-    setEditing(null)
-    setMessage(text)
+  const levels = stockByProduct(stock.data ?? [])
+  const levelOf = (product: Product) => levels.get(product.id) ?? { ...ZERO, product_id: product.id }
+  const list = products.data ?? []
+  const hasActive = list.some((product) => product.is_active)
+  const countable = list.filter((product) => showsStock(product, levelOf(product)))
+
+  /** Tras cualquier operación: aviso, y stock y movimientos recargados. */
+  const changed = (text: string) => {
+    setOpen(null)
+    if (text) setMessage(text)
+    stock.reload()
+    setVersion((value) => value + 1)
+  }
+  const productDone = (text: string) => {
+    changed(text)
     products.reload()
   }
+  const openDialog = (next: Open) => {
+    setMessage('')
+    setOpen(next)
+  }
+
+  const dialogTitle =
+    open?.kind === 'shipment'
+      ? 'Registrar cargamento'
+      : open?.kind === 'count'
+        ? 'Ajustar stock'
+        : open?.kind === 'product' && open.product
+          ? `Editar ${open.product.label}`
+          : 'Agregar producto'
 
   return (
     <div className={listStyles.page}>
       <PageHeader
         title="Inventario"
         actions={
-          <Button onClick={() => setEditing('new')}>
-            <Plus weight="bold" aria-hidden="true" />
-            Agregar producto
-          </Button>
+          <>
+            <Button onClick={() => openDialog({ kind: 'shipment' })} disabled={!hasActive}>
+              <Truck weight="bold" aria-hidden="true" />
+              Registrar cargamento
+            </Button>
+            <Button variant="secondary" onClick={() => openDialog({ kind: 'count' })} disabled={list.length === 0}>
+              <ClipboardText aria-hidden="true" />
+              Ajustar stock
+            </Button>
+            <Button variant="secondary" onClick={() => openDialog({ kind: 'product' })}>
+              <Plus weight="bold" aria-hidden="true" />
+              Agregar producto
+            </Button>
+          </>
         }
       >
-        <p className={listStyles.count}>Catálogo de productos. El control de stock llegará más adelante.</p>
+        <p className={listStyles.count}>Bolsas en bodega, comprometidas en pedidos y disponibles para vender.</p>
       </PageHeader>
 
       <p className={flashStyles.flash} role="status">
@@ -57,63 +113,148 @@ export function InventoryPage() {
         )}
       </p>
 
-      <LoadState resource={products}>
-        {(list) =>
-          list.length === 0 ? (
-            <EmptyState
-              icon={Package}
-              title="Aún no hay productos"
-              action={
-                <Button onClick={() => setEditing('new')}>
-                  <Plus weight="bold" aria-hidden="true" />
-                  Agregar producto
-                </Button>
-              }
-            >
-              Agrega los tipos de bolsa que vendes, con su peso y precio, para usarlos en los pedidos.
-            </EmptyState>
-          ) : (
-            <ul className={listStyles.list} aria-label="Productos">
-              {list.map((product) => (
-                <li key={product.id}>
-                  <button
-                    type="button"
-                    className={[listStyles.card, listStyles.cardButton, !product.is_active && listStyles.inactive]
-                      .filter(Boolean)
-                      .join(' ')}
-                    onClick={() => {
-                      setMessage('')
-                      setEditing(product)
-                    }}
-                  >
-                    <span className={listStyles.cardTop}>
-                      <span className={listStyles.cardTitle}>{product.label}</span>
-                      {product.is_active ? <Tag tone="success">Activo</Tag> : <Tag>Desactivado</Tag>}
-                    </span>
-                    <span className={listStyles.meta}>
-                      <span>{formatCLP(product.unit_price)} por bolsa</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </LoadState>
+      <section className={styles.section} aria-labelledby="inventory-stock">
+        <h2 id="inventory-stock" className={styles.sectionTitle}>
+          Stock
+        </h2>
+        <LoadState resource={products}>
+          {(catalog) =>
+            catalog.length === 0 ? (
+              <EmptyState
+                icon={Package}
+                title="Aún no hay productos"
+                action={
+                  <Button onClick={() => openDialog({ kind: 'product' })}>
+                    <Plus weight="bold" aria-hidden="true" />
+                    Agregar producto
+                  </Button>
+                }
+              >
+                Agrega los tipos de bolsa que vendes, con su peso y precio, para usarlos en los pedidos.
+              </EmptyState>
+            ) : (
+              <ul className={listStyles.list} aria-label="Productos">
+                {catalog.map((product) => (
+                  <li key={product.id}>
+                    <ProductCard
+                      product={product}
+                      level={stock.data ? levelOf(product) : null}
+                      onEdit={() => openDialog({ kind: 'product', product })}
+                      onCount={() => openDialog({ kind: 'count', product: product.id })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </LoadState>
+      </section>
 
-      <Dialog
-        open={editing !== null}
-        title={editing === 'new' || editing === null ? 'Agregar producto' : `Editar ${editing.label}`}
-        onClose={() => setEditing(null)}
-      >
-        <ProductForm
-          key={editing === 'new' || editing === null ? 'new' : editing.id}
-          product={editing === 'new' || editing === null ? undefined : editing}
-          onCancel={() => setEditing(null)}
-          onDone={done}
-        />
+      <Movements version={version} onChanged={changed} onCount={() => openDialog({ kind: 'count' })} />
+
+      <Dialog open={open !== null} title={dialogTitle} onClose={() => setOpen(null)}>
+        {open?.kind === 'shipment' && (
+          <ShipmentForm products={list} onCancel={() => setOpen(null)} onDone={changed} />
+        )}
+        {open?.kind === 'count' && (
+          <CountForm
+            products={countable}
+            stock={levels}
+            initialProduct={open.product}
+            onCancel={() => setOpen(null)}
+            onDone={changed}
+          />
+        )}
+        {open?.kind === 'product' && (
+          <ProductForm
+            key={open.product?.id ?? 'new'}
+            product={open.product}
+            onCancel={() => setOpen(null)}
+            onDone={productDone}
+          />
+        )}
       </Dialog>
     </div>
+  )
+}
+
+/** Tarjeta de un producto: catálogo, sus tres cifras de stock y sus acciones. */
+function ProductCard({
+  product,
+  level,
+  onEdit,
+  onCount,
+}: {
+  product: Product
+  /** `null` mientras carga el stock. */
+  level: StockLevel | null
+  onEdit: () => void
+  onCount: () => void
+}) {
+  const titleId = `product-${product.id}-title`
+  const visible = level !== null && showsStock(product, level)
+  return (
+    <article className={[styles.card, !product.is_active && styles.inactive].filter(Boolean).join(' ')} aria-labelledby={titleId}>
+      <div className={styles.cardTop}>
+        <h3 id={titleId} className={styles.cardTitle}>
+          {product.label}
+        </h3>
+        {!product.is_active && <Tag>Desactivado</Tag>}
+      </div>
+      <p className={styles.price}>{formatCLP(product.unit_price)} por bolsa</p>
+      {visible && (
+        <>
+          <dl className={styles.figures}>
+            <div className={styles.figure}>
+              <dt>En bodega</dt>
+              <dd>
+                <span className={styles.number}>{formatInteger(level.in_warehouse)}</span>
+                {level.dispatched > 0 && (
+                  <Link className={styles.figureLink} to={`/pedidos?estado=${DISPATCHED}&producto=${product.id}`}>
+                    Ver salidas{' '}<span className="visually-hidden">de {product.label}</span>
+                  </Link>
+                )}
+              </dd>
+            </div>
+            <div className={styles.figure}>
+              <dt>Comprometido</dt>
+              <dd>
+                <span className={styles.number}>{formatInteger(level.committed)}</span>
+                {level.committed > 0 && (
+                  <Link className={styles.figureLink} to={`/pedidos?estado=${COMMITTED}&producto=${product.id}`}>
+                    Ver pedidos{' '}<span className="visually-hidden">que comprometen {product.label}</span>
+                  </Link>
+                )}
+              </dd>
+            </div>
+            <div className={styles.figure}>
+              <dt>Disponible</dt>
+              <dd>
+                <span className={styles.number}>{formatInteger(level.available)}</span>
+              </dd>
+            </div>
+          </dl>
+          {level.available < 0 && (
+            <p className={styles.shortage}>
+              <WarningCircle weight="bold" aria-hidden="true" />
+              {`Faltan ${bagsText(-level.available)}`}
+            </p>
+          )}
+        </>
+      )}
+      <div className={styles.cardActions}>
+        <Button variant="secondary" onClick={onEdit}>
+          <PencilSimple aria-hidden="true" />
+          Editar{' '}<span className="visually-hidden">{product.label}</span>
+        </Button>
+        {(product.is_active || visible) && (
+          <Button variant="secondary" onClick={onCount}>
+            <ClipboardText aria-hidden="true" />
+            Contar{' '}<span className="visually-hidden">{product.label}</span>
+          </Button>
+        )}
+      </div>
+    </article>
   )
 }
 
@@ -214,7 +355,7 @@ function ProductForm({
     setSaving(true)
     try {
       const saved = await updateProduct(product.id, { is_active: false })
-      onDone(`${saved.label} quedó desactivado: ya no se ofrece en pedidos nuevos.`)
+      onDone(`${saved.label} quedó desactivado: ya no se ofrece en pedidos nuevos ni en cargamentos.`)
     } catch (failure) {
       fail(failure)
     }
@@ -286,7 +427,10 @@ function ProductForm({
 
       {usedInOrders && (
         <div className={formStyles.summary} role="alert">
-          <p>Este producto se usó en pedidos y no se puede eliminar. Puedes desactivarlo para que no se ofrezca en pedidos nuevos.</p>
+          <p>
+            Este producto tiene pedidos o movimientos de stock y no se puede eliminar. Puedes desactivarlo para que no se
+            ofrezca en pedidos nuevos ni en cargamentos.
+          </p>
           <div className={formStyles.actions}>
             <Button variant="secondary" busy={saving} onClick={deactivate}>
               Desactivar producto
@@ -322,7 +466,10 @@ function ProductForm({
           onConfirm={remove}
           onCancel={() => setConfirmDelete(false)}
         >
-          <p>Esta acción no se puede deshacer. Solo se puede eliminar un producto que nunca se usó en un pedido.</p>
+          <p>
+            Esta acción no se puede deshacer. Solo se puede eliminar un producto que nunca se usó en un pedido, un
+            cargamento ni un ajuste de stock.
+          </p>
         </ConfirmDialog>
       )}
     </>

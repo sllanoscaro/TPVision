@@ -1,0 +1,271 @@
+/* Inventario: stock por producto, diálogos de cargamento y ajuste, y movimientos. */
+
+.section {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.sectionTitle {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+/* --- Tarjeta de producto ---------------------------------------------------- */
+
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.inactive {
+  border-style: dashed;
+}
+
+.cardTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.cardTitle {
+  min-inline-size: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.price {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tres cifras en columnas iguales: caben en 390 px. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.figure {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.figure dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.figure dd {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.number {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* Enlace compacto bajo la cifra; mantiene el área táctil mínima. */
+.figureLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-size);
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-underline-offset: 0.2em;
+}
+
+.figureLink:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Disponible negativo: icono y texto, el color solo lo refuerza. */
+.shortage {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-warning);
+  font-weight: var(--weight-semibold);
+}
+
+.shortage svg {
+  flex-shrink: 0;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cardActions > * {
+  flex: 1 1 8rem;
+}
+
+/* --- Filas de un cargamento ---------------------------------------------------- */
+
+.rows {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 7rem) auto;
+  align-items: end;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.fieldset {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.total {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Ajuste por conteo ---------------------------------------------------- */
+
+.expected {
+  padding: var(--space-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.difference {
+  display: block;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  min-block-size: 1.5em;
+}
+
+/* --- Movimientos ---------------------------------------------------- */
+
+.movements {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.movement {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.movement:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.movementIcon {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.movementIcon svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.movementBody {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.movementTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.movementTitle {
+  font-weight: var(--weight-semibold);
+}
+
+.movementLines {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Anulado: texto atenuado y la etiqueta "Anulado el …" (no solo el color). */
+.voided .movementIcon {
+  background: transparent;
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border-strong);
+}
+
+.voided .movementTitle,
+.voided .movementLines,
+.voided .note {
+  color: var(--color-text-muted);
+}
+
+.more {
+  justify-self: start;
+}
+
+@media (width >= 640px) {
+  .figures {
+    gap: var(--space-4);
+  }
+}

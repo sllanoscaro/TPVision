@@ -7,6 +7,8 @@ export type StockLevel = {
   /** Bolsas de pedidos Confirmados y Reprogramados. */
   committed: number
   available: number
+  /** Bolsas que salieron de bodega (pedidos En reparto, Entregados y Finalizados). */
+  dispatched: number
 }
 
 type MovementBase = {

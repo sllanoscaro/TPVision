@@ -1,5 +1,5 @@
 import { WarningCircle } from '@phosphor-icons/react'
-import { formatInteger } from '../lib/format'
+import { shortageText } from '../lib/orders'
 import type { Shortage } from '../lib/orders'
 import { Dialog } from './Dialog'
 import dialogStyles from './Dialog.module.css'
@@ -12,21 +12,6 @@ type Props = {
   action: 'confirm' | 'edit'
   onProceed: () => void
   onCancel: () => void
-}
-
-const bags = (n: number) => (n === 1 ? '1 bolsa' : `${formatInteger(n)} bolsas`)
-
-/** "Pellet Sur 15 kg: pides 20 y hay 12 disponibles. Faltan 8." */
-export function shortageText(item: Shortage, action: Props['action']): string {
-  const asked = action === 'confirm' ? `pides ${formatInteger(item.requested)}` : `agregas ${bags(item.requested)}`
-  const available =
-    item.available <= 0
-      ? 'no hay disponibles'
-      : item.available === 1
-        ? 'hay 1 disponible'
-        : `hay ${formatInteger(item.available)} disponibles`
-  const missing = item.missing === 1 ? 'Falta 1' : `Faltan ${formatInteger(item.missing)}`
-  return `${item.product}: ${asked} y ${available}. ${missing}.`
 }
 
 /**

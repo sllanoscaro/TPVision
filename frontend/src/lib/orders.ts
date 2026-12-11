@@ -1,6 +1,7 @@
 import { ApiError, apiRequest, query } from './api'
 import type { Commune, Customer } from './customers'
 import type { UsualSchedule } from './delivery'
+import { bagsText, formatInteger } from './format'
 import type { LocationInput, Located } from './geo'
 
 export type OrderStatus =
@@ -195,4 +196,17 @@ export function getDeliveryFee() {
 
 export function setDeliveryFee(deliveryFee: number) {
   return apiRequest<{ delivery_fee: number }>(FEE_URL, { method: 'PUT', body: { delivery_fee: deliveryFee } })
+}
+
+/** "Pellet Sur 15 kg: pides 20 y hay 12 disponibles. Faltan 8." */
+export function shortageText(item: Shortage, action: 'confirm' | 'edit'): string {
+  const asked = action === 'confirm' ? `pides ${formatInteger(item.requested)}` : `agregas ${bagsText(item.requested)}`
+  const available =
+    item.available <= 0
+      ? 'no hay disponibles'
+      : item.available === 1
+        ? 'hay 1 disponible'
+        : `hay ${formatInteger(item.available)} disponibles`
+  const missing = item.missing === 1 ? 'Falta 1' : `Faltan ${formatInteger(item.missing)}`
+  return `${item.product}: ${asked} y ${available}. ${missing}.`
 }

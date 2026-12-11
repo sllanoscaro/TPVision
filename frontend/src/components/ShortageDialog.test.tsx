@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Shortage } from '../lib/orders'
-import { ShortageDialog, shortageText } from './ShortageDialog'
+import { shortageText } from '../lib/orders'
+import { ShortageDialog } from './ShortageDialog'
 
 const SUR: Shortage = { product_id: 3, product: 'Pellet Sur 15 kg', requested: 20, available: 12, missing: 8 }
 const ANDES: Shortage = { product_id: 4, product: 'Pellet Andes 18 kg', requested: 1, available: -4, missing: 1 }

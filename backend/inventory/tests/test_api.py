@@ -31,13 +31,14 @@ def levels_of(api, product) -> dict:
 def test_stock_de_todos_los_productos(api, pellet, andes, make_order):
     post(api, "shipments/", {"arrival_date": today(), "lines": [{"product": pellet.pk, "quantity": 10}]})
     make_order([(pellet, 14)], S.CONFIRMED)
+    make_order([(andes, 3)], S.DELIVERED)
 
     response = api.get(f"{BASE}stock/")
 
     assert response.status_code == 200
     assert response.json() == [
-        {"product_id": pellet.pk, "in_warehouse": 10, "committed": 14, "available": -4},
-        {"product_id": andes.pk, "in_warehouse": 0, "committed": 0, "available": 0},
+        {"product_id": pellet.pk, "in_warehouse": 10, "committed": 14, "available": -4, "dispatched": 0},
+        {"product_id": andes.pk, "in_warehouse": -3, "committed": 0, "available": -3, "dispatched": 3},
     ]
 
 

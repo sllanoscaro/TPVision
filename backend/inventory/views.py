@@ -40,15 +40,11 @@ def _adjustment(pk: int) -> StockAdjustment:
 
 
 class StockView(InventoryView):
-    """`GET /api/inventory/stock/`: en bodega, comprometido y disponible de cada producto."""
+    """`GET /api/inventory/stock/`: en bodega, comprometido y disponible de cada
+    producto, y las bolsas que salieron de bodega (`dispatched`)."""
 
     def get(self, request):
-        return Response(
-            [
-                {"product_id": pid, **levels._asdict()}
-                for pid, levels in sorted(stock.levels().items())
-            ]
-        )
+        return Response(stock.report())
 
 
 class ShipmentCreateView(InventoryView):

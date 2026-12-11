@@ -27,7 +27,7 @@ const call = (fetchMock: ReturnType<typeof stubFetch>) => {
 
 describe('API de inventario', () => {
   it('lee el stock y lo indexa por producto', async () => {
-    const levels = [{ product_id: 3, in_warehouse: 10, committed: 14, available: -4 }]
+    const levels = [{ product_id: 3, in_warehouse: 10, committed: 14, available: -4, dispatched: 0 }]
     const fetchMock = stubFetch(json(200, levels))
 
     const result = await getStock()
