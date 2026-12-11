@@ -2,7 +2,10 @@
 .env
 .env.*
 !.env.example
-.claude/settings.local.json
+.claude/
+
+# Notas de traspaso entre sesiones
+handoff.md
 
 # Python / UV
 __pycache__/

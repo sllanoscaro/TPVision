@@ -4,6 +4,22 @@ context: |
   Documentación actualizada de librerías, frameworks y APIs: consultar el MCP
   Context7.
 
+  Verificación del frontend: usar el MCP local de Playwright para comprobar en
+  el navegador el comportamiento de la interfaz luego de una implementación.
+
+  Google Drive (MCP): fuente de archivos relevantes para el proyecto, incluidos
+  secretos (API keys, credenciales) compartidos por el usuario. Los secretos se
+  obtienen desde Drive y se escriben solo en archivos ignorados por git (por
+  ejemplo .env); nunca se muestran en el chat, en logs, en commits ni en los
+  artefactos de OpenSpec, donde se referencian solo por nombre de variable.
+
+  Handoff entre sesiones: cuando el usuario lo pida (normalmente antes de
+  cambiar de sesión), crear o actualizar handoff.md en la raíz del repositorio.
+  Debe contener exclusivamente estas secciones: el objetivo principal, el
+  progreso hasta ahora, los archivos involucrados, lo que cambió, lo que falló
+  y por qué, y el siguiente paso a realizar. Al retomar el trabajo, leerlo si
+  existe.
+
 rules:
   proposal:
     - &espanol >-
@@ -27,6 +43,14 @@ operations:
         En tareas de código web, usar el skill modern-web-guidance para las buenas
         prácticas generales.
       - Organizar y nombrar las ramas según Gitflow.
+      - >-
+        Al terminar tareas que afecten el frontend, verificar el resultado en el
+        navegador con el MCP de Playwright (flujos principales, errores de
+        consola) antes de marcar la tarea como completa.
+      - >-
+        Si una tarea requiere secretos, obtenerlos desde Google Drive y
+        escribirlos solo en archivos ignorados por git (.env); nunca mostrarlos
+        en el chat ni incluirlos en código, commits o artefactos.
   archive:
     guidance:
       - Escribir en español.
