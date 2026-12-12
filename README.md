@@ -17,7 +17,7 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
 - **Inventario:** catálogo de productos (marca, peso por bolsa y precio) y control de stock en bolsas. Cada producto muestra cuántas bolsas hay en bodega, cuántas comprometen los pedidos Confirmados y Reprogramados, y cuántas quedan disponibles. El stock sube con los cargamentos, se corrige con ajustes por conteo y baja cuando un pedido sale a reparto. Confirmar un pedido sin stock suficiente avisa cuántas bolsas faltan y permite confirmar igual, y el historial del pedido lo registra.
 - **Pedidos:** líneas de productos con el precio del momento, cargo por despacho configurable y ajuste; estados Pendiente → Confirmado → En reparto → Entregado → Finalizado (más Cancelado y Reprogramado), pago independiente del estado, finalización automática al quedar entregado y pagado, e historial de cada cambio.
 - **Rutas:** origen de los despachos, precio del diésel y vehículos (capacidad y rendimiento); generación de la ruta de un día con los pedidos Confirmados, ordenados por franja y cercanía; sugerencia de vehículo según la carga; reordenar, quitar y agregar paradas; kilómetros y costo de combustible estimados; reparto con enlaces a Google Maps, marca de entregado o no entregado por parada, y al terminar, costo, cobrado y diferencia.
-- Proyección aparece en la navegación como "próximamente".
+- **Proyección:** cuántas bolsas se venderían en los próximos 30 días, con su rango, el desglose entre lo comprometido en pedidos y lo estimado según el historial, una explicación del criterio usado y la comparación con las bolsas en bodega (cuántas faltarían o sobrarían). El historial previo al sistema se carga una vez desde un CSV; después, las entregas registradas lo alimentan solas.
 
 ## Requisitos
 
@@ -223,6 +223,57 @@ API (app `inventory`, requiere sesión):
 
 En pedidos, confirmar (`POST /api/orders/<id>/transition/`) o guardar más bolsas (`PATCH /api/orders/<id>/`) sin stock suficiente responde 409 `insufficient_stock` con los faltantes por producto (`shortages`); repetir la operación con `"allow_shortage": true` la completa. `GET /api/orders/?product=<id>` filtra los pedidos que incluyen un producto.
 
+## Proyección de ventas
+
+La sección **Proyección** estima cuántas bolsas se venderán en los próximos 30 días (desde hoy, incluido, en hora de Chile). Es un cálculo por niveles, sin modelos de IA, en `backend/forecast/projection.py`.
+
+### Historial previo al sistema
+
+Las ventas anteriores al sistema se cargan una vez, como totales por período, desde un CSV que se arma con el administrador (planilla y registros de compras). Solo se guardan totales: ni clientes ni ventas individuales.
+
+Formato (UTF-8, con o sin BOM; separador coma; fechas `AAAA-MM-DD`, ambas incluidas):
+
+```csv
+desde,hasta,bolsas,nota
+2026-01-20,2026-02-14,1368,Lote 1
+2026-02-15,2026-03-10,900,Lote 2
+2026-03-11,2026-03-31,0,Sin ventas
+```
+
+- Una fila por período, con las bolsas vendidas en total entre ambas fechas. La nota es opcional; si lleva comas, va entre comillas.
+- Los períodos deben quedar contiguos: sin traslapes ni días sin cubrir entre la primera y la última fecha. Un período sin ventas se indica con 0 bolsas.
+- La fecha `hasta` debe ser anterior a hoy. La última fecha del historial es la **fecha de corte**: hasta ese día manda el historial y, desde el día siguiente, los pedidos del sistema. El CSV debe llegar hasta el día anterior al uso real del sistema, y antes de ese uso hay que eliminar o cancelar los pedidos de prueba posteriores al corte.
+- El archivo se guarda en `backend/data/` (ignorada por git: contiene cifras del negocio), que en el contenedor es `/app/data/`.
+
+```bash
+# Revisar sin guardar: valida y muestra las bolsas por mes
+docker compose exec backend uv run python manage.py import_sales_history /app/data/historial.csv --dry-run
+
+# Cargar: reemplaza todo el historial anterior
+docker compose exec backend uv run python manage.py import_sales_history /app/data/historial.csv
+```
+
+Si el archivo tiene errores, el comando los informa todos, con su número de fila (el encabezado es la fila 1), y no modifica el historial. Corregir el CSV y volver a cargarlo da siempre el mismo resultado.
+
+### Cómo se calcula
+
+1. **Bolsas vendidas por día.** Hasta la fecha de corte, cada período del historial se reparte en partes iguales entre sus días. Después, cuentan las bolsas de los pedidos Entregados y Finalizados, según el día real de entrega. La serie empieza en la primera fecha del historial o, sin historial, en la primera entrega. Un período tiene datos solo si todos sus días son anteriores a hoy y posteriores o iguales al inicio de la serie.
+2. **Comprometido:** bolsas de los pedidos Confirmados y Reprogramados con entrega hasta el último día de la ventana, incluidos los atrasados. Los Pendientes no cuentan.
+3. **Estimado según el año anterior:** lo vendido en los 30 días que empiezan 52 semanas antes de hoy, multiplicado por el factor de crecimiento: las ventas de las 13 semanas que terminan ayer divididas por las de esas mismas semanas un año antes. Si no se puede medir (sin datos o sin ventas un año antes), el factor es 1.
+4. **Estimado según el ritmo reciente:** el promedio diario de las 6 semanas que terminan ayer, por 30.
+5. **Proyección:** se usa el estimado del año anterior si existe y, si no, el del ritmo reciente. La proyección es el mayor entre ese estimado y el comprometido. Si existen ambos estimados, se muestran como rango (nunca por debajo del comprometido). Sin ningún estimado, la proyección es solo el comprometido y la pantalla avisa que no hay datos suficientes.
+6. **Stock:** la proyección se compara con la suma de las bolsas **en bodega** (no con el disponible, porque la proyección ya incluye lo comprometido). Si algún producto tiene bolsas en bodega negativas, se advierte que el stock no está al día.
+
+Parámetros (constantes en `projection.py`): ventana de 30 días, año anterior a 364 días (52 semanas, para comparar los mismos días de la semana), ritmo reciente de 42 días y factor de crecimiento sobre 91 días. Los cálculos usan fracciones exactas; solo se redondean las cifras informadas, hacia arriba en ,5 (2,5 → 3).
+
+**Limitaciones:** el historial reconstruido aplana los picos dentro de cada período; con menos de un año de datos solo hay ritmo reciente, que no anticipa la temporada; las ventas que no se registren como entregas en el sistema no cuentan; y un pedido comprometido puede cancelarse. Con al menos dos temporadas de datos (alrededor de 2028) se podría pasar a un modelo estacional, como Holt-Winters, reemplazando solo `project()`.
+
+API (app `forecast`, requiere sesión):
+
+| Método y ruta | Uso |
+| :------------ | :-- |
+| `GET /api/forecast/` | Ventana (`window`), `projection`, `range` (o `null`), `committed` (`bags`, `orders`), `estimate` (`bags`, `method`: `last_year` o `recent`, o `null`), el detalle de cada criterio (`last_year` con `growth_factor`, `recent`: bolsas estimadas, vendidas y período, o `null`) y `stock` (`in_warehouse`, `difference` = proyección − en bodega, `stale`) |
+
 ## Pruebas
 
 Con los servicios levantados:
@@ -256,6 +307,7 @@ backend/
   customers/        Clientes: normalización del celular, búsqueda y API
   products/         Catálogo de productos y API
   inventory/        Stock: cargamentos, ajustes por conteo, cálculo de cifras (stock.py) y API
+  forecast/         Proyección: historial de ventas, comando import_sales_history, cálculo (projection.py) y API
   orders/           Pedidos: modelos, reglas de estado (services.py), historial y API
   geo/              Google Maps: ubicación de direcciones, previsualización y caché de distancias
   dispatch/         Rutas: vehículos, configuración, generación, orden de paradas, costo y API
@@ -264,7 +316,7 @@ frontend/src/
   auth/             Sesión del usuario y protección de las rutas
   components/       Componentes compartidos (botones, campos, diálogos, insignias de estado…)
   lib/              Llamadas a la API, formatos (montos, fechas) y hooks
-  pages/            Pantallas: customers/, inventory/, orders/ y routes/
+  pages/            Pantallas: customers/, inventory/, orders/, projection/ y routes/
   styles/           Tokens de diseño (colores, espacios, tipografía) y estilos globales
   test/             Utilidades de prueba (backend simulado, datos de ejemplo)
 openspec/           Especificaciones y changes de OpenSpec

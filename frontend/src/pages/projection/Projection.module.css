@@ -1,0 +1,172 @@
+/* Proyección: cifra principal, explicación y comparación con el stock. */
+
+/* En teléfono, una columna en el orden del documento. */
+.layout {
+  display: grid;
+  grid-template-areas:
+    'main'
+    'explanation'
+    'stock';
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.main {
+  grid-area: main;
+}
+
+.explanation {
+  grid-area: explanation;
+}
+
+.stock {
+  grid-area: stock;
+}
+
+/* Desde 1024 px: cifra y stock lado a lado; la explicación, a todo el ancho. */
+@media (width >= 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas:
+      'main stock'
+      'explanation explanation';
+  }
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.cardTitle {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+/* --- Cifra principal ------------------------------------------------------- */
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  color: var(--color-text-muted);
+}
+
+.figure {
+  color: var(--color-text);
+  font-size: clamp(2.5rem, 8vw, 3.5rem);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.number {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.breakdown div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.breakdown dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.breakdown dd {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Aviso sin datos: icono y texto, el color solo lo refuerza. */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-info-soft);
+  color: var(--color-info);
+  border-radius: var(--radius-md);
+}
+
+/* --- Explicación ----------------------------------------------------------- */
+
+.prose {
+  max-inline-size: 70ch;
+  line-height: 1.6;
+}
+
+/* --- Stock ----------------------------------------------------------------- */
+
+.short,
+.enough {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.short {
+  color: var(--color-warning);
+}
+
+.enough {
+  color: var(--color-success);
+}
+
+.stale {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-warning-soft);
+  border-radius: var(--radius-md);
+}
+
+.staleText {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-warning);
+}
+
+.notice svg,
+.short svg,
+.enough svg,
+.staleText svg {
+  flex-shrink: 0;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.notice svg,
+.staleText svg {
+  margin-block-start: 0.15em;
+}

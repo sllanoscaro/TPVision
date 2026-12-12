@@ -10,6 +10,8 @@ const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
 const weight = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 })
 const shortDate = new Intl.DateTimeFormat('es-CL', { weekday: 'short', day: 'numeric', month: 'short' })
 const longDate = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const plainDate = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })
+const dayMonth = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short' })
 const dateTime = new Intl.DateTimeFormat('es-CL', {
   day: 'numeric',
   month: 'short',
@@ -73,6 +75,21 @@ export function formatShortDate(iso: string): string {
 /** jueves, 17 de diciembre de 2026 */
 export function formatLongDate(iso: string): string {
   return longDate.format(parseISODate(iso))
+}
+
+/** 13 de diciembre de 2025 (sin el día de la semana, para frases) */
+export function formatDate(iso: string): string {
+  return plainDate.format(parseISODate(iso))
+}
+
+/** 12 dic */
+export function formatDayMonth(iso: string): string {
+  return dayMonth.format(parseISODate(iso))
+}
+
+/** 1,1 · 0,85 (hasta dos decimales) */
+export function formatDecimal(value: number): string {
+  return weight.format(value)
 }
 
 /** "18:00:00" → "18:00" */

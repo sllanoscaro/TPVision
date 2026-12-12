@@ -11,6 +11,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { OrderDetailPage } from './pages/orders/OrderDetailPage'
 import { OrderFormPage } from './pages/orders/OrderFormPage'
 import { OrdersPage } from './pages/orders/OrdersPage'
+import { ProjectionPage } from './pages/projection/ProjectionPage'
 import { RouteDetailPage } from './pages/routes/RouteDetailPage'
 import { RouteSettingsPage } from './pages/routes/RouteSettingsPage'
 import { RoutesPage } from './pages/routes/RoutesPage'
@@ -40,6 +41,7 @@ export function App() {
         <Route path="rutas" element={<RoutesPage />} />
         <Route path="rutas/configuracion" element={<RouteSettingsPage />} />
         <Route path="rutas/:fecha" element={<RouteDetailPage />} />
+        <Route path="proyeccion" element={<ProjectionPage />} />
         {UPCOMING_SECTIONS.map((section) => (
           <Route key={section.path} path={section.path} element={<SectionPage section={section} />} />
         ))}

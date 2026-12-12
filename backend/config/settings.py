@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "geo",
     "dispatch",
     "inventory",
+    "forecast",
 ]
 
 MIDDLEWARE = [

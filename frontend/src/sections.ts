@@ -19,7 +19,7 @@ export const SECTIONS: Section[] = [
   { path: '/inventario', label: 'Inventario', icon: Package, inBottomNav: true, implemented: true },
   { path: '/rutas', label: 'Rutas', icon: MapTrifold, inBottomNav: true, implemented: true },
   // En pantallas angostas se abre desde Inicio.
-  { path: '/proyeccion', label: 'Proyección', icon: ChartLineUp, inBottomNav: false, implemented: false },
+  { path: '/proyeccion', label: 'Proyección', icon: ChartLineUp, inBottomNav: false, implemented: true },
 ]
 
 /** Secciones con acceso desde Inicio (todas menos Inicio). */
