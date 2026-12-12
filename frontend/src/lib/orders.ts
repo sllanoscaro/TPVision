@@ -1,6 +1,7 @@
-import { apiRequest, query } from './api'
+import { ApiError, apiRequest, query } from './api'
 import type { Commune, Customer } from './customers'
 import type { UsualSchedule } from './delivery'
+import { bagsText, formatInteger } from './format'
 import type { LocationInput, Located } from './geo'
 
 export type OrderStatus =
@@ -91,12 +92,30 @@ export type OrderLine = {
   line_total: number
 }
 
+/** Bolsas que faltan de un producto para una operación (409 `insufficient_stock`). */
+export type Shortage = {
+  product_id: number
+  /** "Pellet Sur 15 kg" */
+  product: string
+  /** Bolsas que la operación reserva o saca de bodega. */
+  requested: number
+  /** Disponible antes de la operación (puede ser negativo). */
+  available: number
+  missing: number
+}
+
 export type OrderEvent = {
   id: number
-  kind: 'STATUS_CHANGE' | 'BAGS_ADDED'
+  kind: 'STATUS_CHANGE' | 'BAGS_ADDED' | 'STOCK_SHORTAGE'
   from_status: OrderStatus | null
   to_status: OrderStatus | null
-  detail: { bags?: number; lines?: { product: string; added: number; quantity: number }[] }
+  detail: {
+    bags?: number
+    lines?: { product: string; added: number; quantity: number }[]
+    /** STOCK_SHORTAGE: se confirmó o se guardó un cambio con stock insuficiente. */
+    action?: 'confirm' | 'edit'
+    shortages?: Shortage[]
+  }
   created_at: string
 }
 
@@ -116,10 +135,14 @@ export type OrderInput = {
   adjustment: number
 } & LocationInput
 
-/** Al editar: la ubicación nueva pasa también a ser la dirección habitual del cliente. */
-export type OrderChanges = Partial<Omit<OrderInput, 'customer'>> & { update_customer_address?: true }
+/**
+ * Al editar: la ubicación nueva pasa también a ser la dirección habitual del
+ * cliente. `allow_shortage` guarda aunque falte stock (después de un 409
+ * `insufficient_stock`).
+ */
+export type OrderChanges = Partial<Omit<OrderInput, 'customer'>> & { update_customer_address?: true; allow_shortage?: true }
 
-export type OrderFilters = { status?: OrderStatus[]; from?: string; to?: string; customer?: number }
+export type OrderFilters = { status?: OrderStatus[]; from?: string; to?: string; customer?: number; product?: number }
 
 const URL = '/api/orders/'
 
@@ -131,6 +154,7 @@ export function listOrders(filters: OrderFilters = {}) {
         from: filters.from,
         to: filters.to,
         customer: filters.customer,
+        product: filters.product,
       }),
   )
 }
@@ -147,8 +171,17 @@ export function updateOrder(id: number, changes: OrderChanges) {
   return apiRequest<OrderDetail>(`${URL}${id}/`, { method: 'PATCH', body: changes })
 }
 
-export function transitionOrder(id: number, to: OrderStatus) {
-  return apiRequest<OrderDetail>(`${URL}${id}/transition/`, { method: 'POST', body: { to } })
+/** Con `allowShortage`, confirma aunque falte stock (después de un 409 `insufficient_stock`). */
+export function transitionOrder(id: number, to: OrderStatus, { allowShortage = false }: { allowShortage?: boolean } = {}) {
+  const body = allowShortage ? { to, allow_shortage: true } : { to }
+  return apiRequest<OrderDetail>(`${URL}${id}/transition/`, { method: 'POST', body })
+}
+
+/** Los faltantes de un rechazo por stock insuficiente; `null` si el error es otro. */
+export function readShortages(failure: unknown): Shortage[] | null {
+  if (!(failure instanceof ApiError) || failure.status !== 409 || failure.code !== 'insufficient_stock') return null
+  const shortages = (failure.body as { shortages?: unknown } | null)?.shortages
+  return Array.isArray(shortages) ? (shortages as Shortage[]) : []
 }
 
 export function setOrderPaid(id: number, isPaid: boolean) {
@@ -163,4 +196,17 @@ export function getDeliveryFee() {
 
 export function setDeliveryFee(deliveryFee: number) {
   return apiRequest<{ delivery_fee: number }>(FEE_URL, { method: 'PUT', body: { delivery_fee: deliveryFee } })
+}
+
+/** "Pellet Sur 15 kg: pides 20 y hay 12 disponibles. Faltan 8." */
+export function shortageText(item: Shortage, action: 'confirm' | 'edit'): string {
+  const asked = action === 'confirm' ? `pides ${formatInteger(item.requested)}` : `agregas ${bagsText(item.requested)}`
+  const available =
+    item.available <= 0
+      ? 'no hay disponibles'
+      : item.available === 1
+        ? 'hay 1 disponible'
+        : `hay ${formatInteger(item.available)} disponibles`
+  const missing = item.missing === 1 ? 'Falta 1' : `Faltan ${formatInteger(item.missing)}`
+  return `${item.product}: ${asked} y ${available}. ${missing}.`
 }

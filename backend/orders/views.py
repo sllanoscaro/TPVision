@@ -1,6 +1,6 @@
 from datetime import date
 
-from django.db.models import F
+from django.db.models import Exists, F, OuterRef
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services
-from .models import DeliverySettings, Order, OrderStatus
+from .models import DeliverySettings, Order, OrderLine, OrderStatus
 from .serializers import (
     DeliveryFeeSerializer,
     OrderDetailSerializer,
@@ -61,8 +61,8 @@ class OrderViewSet(
 ):
     """`/api/orders/`. Los pedidos no se eliminan (sin DELETE): se cancelan.
 
-    Filtros de la lista: `?status=A,B`, `?from=AAAA-MM-DD`, `?to=AAAA-MM-DD` y
-    `?customer=<id>`. Orden: fecha de entrega (sin fecha al final) y creación.
+    Filtros de la lista: `?status=A,B`, `?from=AAAA-MM-DD`, `?to=AAAA-MM-DD`,
+    `?customer=<id>` y `?product=<id>`. Orden: fecha de entrega (sin fecha al final) y creación.
     """
 
     http_method_names = ["get", "post", "patch", "head", "options"]
@@ -86,13 +86,22 @@ class OrderViewSet(
             if not customer.isdigit():
                 raise ValidationError({"customer": ["Cliente inválido."]})
             queryset = queryset.filter(customer_id=int(customer))
+        if product := params.get("product", "").strip():
+            if not product.isdigit():
+                raise ValidationError({"product": ["Producto inválido."]})
+            # Exists y no un JOIN sobre las líneas: un JOIN alteraría las sumas de with_totals().
+            queryset = queryset.filter(
+                Exists(OrderLine.objects.filter(order=OuterRef("pk"), product_id=int(product)))
+            )
         return queryset
 
     def handle_exception(self, exc):
         if isinstance(exc, services.OrderValidationError):
             exc = ValidationError(exc.errors)
         elif isinstance(exc, services.OrderConflict):
-            return Response({"detail": exc.message, "code": exc.code}, status=status.HTTP_409_CONFLICT)
+            return Response(
+                {"detail": exc.message, "code": exc.code, **exc.extra}, status=status.HTTP_409_CONFLICT
+            )
         return super().handle_exception(exc)
 
     def detail_response(self, order_id: int, response_status=status.HTTP_200_OK) -> Response:
@@ -107,6 +116,7 @@ class OrderViewSet(
     def create(self, request):
         data = dict(validate(OrderWriteSerializer(data=request.data)))
         data.pop("update_customer_address", None)
+        data.pop("allow_shortage", None)  # un pedido nuevo queda Pendiente: no reserva stock
         order = services.create_order(**data)
         return self.detail_response(order.pk, status.HTTP_201_CREATED)
 
@@ -114,6 +124,7 @@ class OrderViewSet(
         order = self.get_object()
         data = dict(validate(OrderWriteSerializer(order, data=request.data, partial=True)))
         options = {key: data.pop(key) for key in LOCATION_OPTIONS if key in data}
+        options["allow_shortage"] = data.pop("allow_shortage", False)
         changes = {key: value for key, value in data.items() if key != "customer"}
         services.update_order(order.pk, changes, **options)
         return self.detail_response(order.pk)
@@ -123,7 +134,9 @@ class OrderViewSet(
         order = self.get_object()
         serializer = TransitionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        services.transition(order.pk, serializer.validated_data["to"])
+        services.transition(
+            order.pk, serializer.validated_data["to"], allow_shortage=serializer.validated_data["allow_shortage"]
+        )
         return self.detail_response(order.pk)
 
     @action(detail=True, methods=["post"])

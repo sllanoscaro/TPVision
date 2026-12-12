@@ -100,3 +100,12 @@ export function parseAmount(text: string): number | null {
   if (!/^-?\d+$/.test(cleaned)) return null
   return Number(cleaned)
 }
+
+/** "1 bolsa" · "1.250 bolsas" */
+export const bagsText = (n: number) => (Math.abs(n) === 1 ? `${formatInteger(n)} bolsa` : `${formatInteger(n)} bolsas`)
+
+/** "+250 bolsas" · "−3 bolsas" (con el signo menos tipográfico). */
+export function signedBags(difference: number): string {
+  const sign = difference > 0 ? '+' : difference < 0 ? '−' : ''
+  return `${sign}${bagsText(Math.abs(difference))}`
+}

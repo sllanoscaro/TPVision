@@ -163,3 +163,21 @@ def test_orden_de_las_paradas_en_curso(api, draft):
     api.post(url(suffix="start/"))
 
     assert order_ids(api.get(url()).json()) == [o.pk for o in draft]
+
+
+def test_iniciar_el_reparto_no_verifica_el_stock(api, draft):
+    """Las bolsas de la ruta ya estaban comprometidas: aunque el disponible sea
+    negativo, el reparto se inicia sin aviso de stock."""
+    from inventory import stock
+    from inventory.models import StockAdjustment
+
+    product = draft[0].lines.get().product
+    in_warehouse = stock.levels([product.pk])[product.pk].in_warehouse
+    StockAdjustment.objects.create(product=product, counted=0, expected=in_warehouse, difference=-in_warehouse)
+    assert stock.levels([product.pk])[product.pk].available == -8
+
+    response = api.post(url(suffix="start/"))
+
+    assert response.status_code == 200
+    assert statuses(draft) == [OrderStatus.OUT_FOR_DELIVERY] * 4
+    assert not any(o.events.filter(kind=OrderEventKind.STOCK_SHORTAGE).exists() for o in draft)

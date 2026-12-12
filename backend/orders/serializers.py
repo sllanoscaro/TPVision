@@ -176,6 +176,8 @@ class OrderWriteSerializer(serializers.Serializer):
     location_pending = serializers.BooleanField(required=False, default=False)
     # Solo al editar: la dirección corregida pasa también al cliente.
     update_customer_address = serializers.BooleanField(required=False, default=False)
+    # Al editar un pedido Confirmado o En reparto: guardar aunque falte stock.
+    allow_shortage = serializers.BooleanField(required=False, default=False)
 
     def validate_customer(self, customer: Customer) -> Customer:
         if self.instance is not None and customer.pk != self.instance.customer_id:
@@ -188,6 +190,8 @@ class TransitionSerializer(serializers.Serializer):
         choices=OrderStatus.choices,
         error_messages={"invalid_choice": "Estado desconocido: «{input}»."},
     )
+    # Confirmar aunque falte stock, después de un 409 `insufficient_stock`.
+    allow_shortage = serializers.BooleanField(required=False, default=False)
 
 
 class PaymentSerializer(serializers.Serializer):

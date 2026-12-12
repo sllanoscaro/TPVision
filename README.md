@@ -14,7 +14,7 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
 
 - **Acceso** con la cuenta de Google, limitado a los correos de `ALLOWED_EMAILS`.
 - **Clientes:** registro con celular chileno único (se normaliza a `+569XXXXXXXX`), dirección, comuna (Temuco o Padre Las Casas) y horario habitual de entrega; búsqueda por nombre o celular; desactivación de clientes con pedidos. La dirección se ubica con Google y se confirma con una previsualización antes de guardarla; si Google no la encuentra, queda con ubicación pendiente y se puede filtrar para corregirla.
-- **Inventario:** catálogo de productos (marca, peso por bolsa y precio). El control de stock llegará en un change posterior.
+- **Inventario:** catálogo de productos (marca, peso por bolsa y precio) y control de stock en bolsas. Cada producto muestra cuántas bolsas hay en bodega, cuántas comprometen los pedidos Confirmados y Reprogramados, y cuántas quedan disponibles. El stock sube con los cargamentos, se corrige con ajustes por conteo y baja cuando un pedido sale a reparto. Confirmar un pedido sin stock suficiente avisa cuántas bolsas faltan y permite confirmar igual, y el historial del pedido lo registra.
 - **Pedidos:** líneas de productos con el precio del momento, cargo por despacho configurable y ajuste; estados Pendiente → Confirmado → En reparto → Entregado → Finalizado (más Cancelado y Reprogramado), pago independiente del estado, finalización automática al quedar entregado y pagado, e historial de cada cambio.
 - **Rutas:** origen de los despachos, precio del diésel y vehículos (capacidad y rendimiento); generación de la ruta de un día con los pedidos Confirmados, ordenados por franja y cercanía; sugerencia de vehículo según la carga; reordenar, quitar y agregar paradas; kilómetros y costo de combustible estimados; reparto con enlaces a Google Maps, marca de entregado o no entregado por parada, y al terminar, costo, cobrado y diferencia.
 - Proyección aparece en la navegación como "próximamente".
@@ -198,6 +198,31 @@ docker compose exec backend uv run python manage.py geocode_pending_customers
 
 El comando no acepta resultados de otra comuna: los que Google no logra ubicar siguen pendientes y se corrigen desde **Clientes**, con el filtro "Solo con ubicación pendiente". Si Google no responde, se puede volver a ejecutar sin problemas.
 
+## Stock
+
+**Primer uso:** al instalar esta versión, el valor en bodega parte de cero menos las bolsas de los pedidos que ya salieron a reparto, así que puede verse negativo. Lo primero es contar las bolsas que hay en bodega y registrar el conteo de cada producto con **Inventario → Ajustar stock** (o "Contar" en su tarjeta): el ajuste guarda la diferencia entre lo contado y lo que esperaba el sistema, y deja el valor en bodega igual a lo contado.
+
+Las cifras se calculan en cada consulta, nunca se guardan:
+
+- **En bodega** = cargamentos + ajustes − bolsas de los pedidos En reparto, Entregado y Finalizado.
+- **Comprometido** = bolsas de los pedidos Confirmados y Reprogramados.
+- **Disponible** = en bodega − comprometido. Puede ser negativo.
+
+Los cargamentos y ajustes no se editan ni se borran: uno mal ingresado se anula y se vuelve a registrar. Un producto con pedidos o movimientos de stock no se puede eliminar, solo desactivar.
+
+API (app `inventory`, requiere sesión):
+
+| Método y ruta | Uso |
+| :------------ | :-- |
+| `GET /api/inventory/stock/` | Cifras de cada producto: `in_warehouse`, `committed`, `available` y `dispatched` (bolsas que salieron en pedidos) |
+| `POST /api/inventory/shipments/` | Registrar un cargamento: `arrival_date` (no futura) y `lines` con `product` y `quantity` |
+| `POST /api/inventory/shipments/<id>/void/` | Anular un cargamento |
+| `POST /api/inventory/adjustments/` | Registrar un conteo: `product`, `counted`, `expected` (lo que se mostraba en bodega) y `note` opcional. Responde 409 `stock_changed` si el stock cambió mientras se contaba |
+| `POST /api/inventory/adjustments/<id>/void/` | Anular un ajuste |
+| `GET /api/inventory/movements/?limit=20&offset=0` | Cargamentos y ajustes, del más reciente al más antiguo, con `has_more` |
+
+En pedidos, confirmar (`POST /api/orders/<id>/transition/`) o guardar más bolsas (`PATCH /api/orders/<id>/`) sin stock suficiente responde 409 `insufficient_stock` con los faltantes por producto (`shortages`); repetir la operación con `"allow_shortage": true` la completa. `GET /api/orders/?product=<id>` filtra los pedidos que incluyen un producto.
+
 ## Pruebas
 
 Con los servicios levantados:
@@ -224,6 +249,7 @@ backend/
   accounts/         Acceso con Google y lista de correos autorizados
   customers/        Clientes: normalización del celular, búsqueda y API
   products/         Catálogo de productos y API
+  inventory/        Stock: cargamentos, ajustes por conteo, cálculo de cifras (stock.py) y API
   orders/           Pedidos: modelos, reglas de estado (services.py), historial y API
   geo/              Google Maps: ubicación de direcciones, previsualización y caché de distancias
   dispatch/         Rutas: vehículos, configuración, generación, orden de paradas, costo y API
