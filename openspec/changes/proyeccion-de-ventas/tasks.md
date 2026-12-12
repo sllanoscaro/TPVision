@@ -31,7 +31,7 @@
 ## 4. Sección Proyección (frontend)
 
 - [x] 4.1 Crear `src/lib/forecast.ts` con el tipo de la respuesta, `getForecast()` sobre `request()` y las funciones puras `explanationText()` y `stockText()`. Verificar con pruebas de Vitest los textos para el año anterior con y sin factor, el ritmo reciente, la falta de datos, faltarían, sobrarían y alcanza justo
-- [ ] 4.2 Crear `ProjectionPage` en `/proyeccion`, usando ui-ux-pro-max y siguiendo el design:
+- [x] 4.2 Crear `ProjectionPage` en `/proyeccion`, usando ui-ux-pro-max y siguiendo el design:
   - `PageHeader` con la ventana;
   - tarjeta principal con la cifra, el rango y el desglose en `<dl>`;
   - la explicación;
@@ -44,7 +44,7 @@
 
 ## 5. Integración y documentación
 
-- [ ] 5.1 Documentar en `README.md`:
+- [x] 5.1 Documentar en `README.md`:
   - la app `forecast` y el endpoint;
   - el formato del CSV y dónde guardarlo (`backend/data/`);
   - los comandos de carga con y sin `--dry-run`;
@@ -52,13 +52,13 @@
   - que Proyección ya no está "próximamente".
 
   Verificar que los comandos documentados funcionan tal como están escritos, con un CSV de ejemplo de cifras inventadas que no se versiona
-- [ ] 5.2 Con la app levantada en Docker y un respaldo de la base:
+- [x] 5.2 Con la app levantada en Docker y un respaldo de la base:
   - cargar un historial de ejemplo;
   - recorrer Proyección con el MCP de Playwright en 390 px, en tablet y en escritorio, con teclado y sin errores propios en la consola;
   - revisar un caso con ambos criterios, uno sin datos suficientes y uno con stock desactualizado.
 
   Al terminar, restaurar la base desde el respaldo
-- [ ] 5.3 Verificar que `openspec validate proyeccion-de-ventas --strict`, `uv run pytest`, `npm test`, `npm run lint` y `npm run build` pasan sin errores
+- [x] 5.3 Verificar que `openspec validate proyeccion-de-ventas --strict`, `uv run pytest`, `npm test`, `npm run lint` y `npm run build` pasan sin errores
 
 ## Workflow follow-up
 
