@@ -30,7 +30,7 @@
 
 ## 4. Sección Proyección (frontend)
 
-- [ ] 4.1 Crear `src/lib/forecast.ts` con el tipo de la respuesta, `getForecast()` sobre `request()` y las funciones puras `explanationText()` y `stockText()`. Verificar con pruebas de Vitest los textos para el año anterior con y sin factor, el ritmo reciente, la falta de datos, faltarían, sobrarían y alcanza justo
+- [x] 4.1 Crear `src/lib/forecast.ts` con el tipo de la respuesta, `getForecast()` sobre `request()` y las funciones puras `explanationText()` y `stockText()`. Verificar con pruebas de Vitest los textos para el año anterior con y sin factor, el ritmo reciente, la falta de datos, faltarían, sobrarían y alcanza justo
 - [ ] 4.2 Crear `ProjectionPage` en `/proyeccion`, usando ui-ux-pro-max y siguiendo el design:
   - `PageHeader` con la ventana;
   - tarjeta principal con la cifra, el rango y el desglose en `<dl>`;

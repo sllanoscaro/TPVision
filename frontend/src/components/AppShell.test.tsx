@@ -1,5 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
+import { SectionPage } from '../pages/SectionPage'
+import { SECTIONS, UPCOMING_SECTIONS } from '../sections'
+import { makeForecast } from '../test/fixtures'
 import { currentPath, mockBackend, renderApp } from '../test/renderApp'
 
 /** En el DOM están ambas barras; el CSS muestra una u otra según el ancho. */
@@ -55,20 +59,28 @@ describe('estructura y navegación', () => {
   })
 
   it('cada sección tiene su propia dirección', async () => {
-    mockBackend('authenticated')
+    mockBackend('authenticated', { 'GET /api/forecast/': () => makeForecast() })
     renderApp('/proyeccion')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Proyección' })).toBeInTheDocument()
     expect(within(navs().top).getByRole('link', { name: 'Proyección' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('una sección no implementada indica que estará disponible próximamente', async () => {
-    mockBackend('authenticated')
-    const { user } = renderApp('/proyeccion')
+  it('una sección no implementada indica que estará disponible próximamente', () => {
+    const section = { ...SECTIONS[SECTIONS.length - 1], implemented: false }
+    render(
+      <MemoryRouter>
+        <SectionPage section={section} />
+      </MemoryRouter>,
+    )
 
-    expect(await screen.findByText('Esta sección estará disponible próximamente.')).toBeInTheDocument()
-    await user.click(screen.getByRole('link', { name: 'Volver a Inicio' }))
-    expect(currentPath()).toBe('/')
+    expect(screen.getByRole('heading', { level: 1, name: 'Proyección' })).toBeInTheDocument()
+    expect(screen.getByText('Esta sección estará disponible próximamente.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a Inicio' })).toHaveAttribute('href', '/')
+  })
+
+  it('todas las secciones ya tienen contenido', () => {
+    expect(UPCOMING_SECTIONS).toEqual([])
   })
 
   it.each([
@@ -76,6 +88,7 @@ describe('estructura y navegación', () => {
     ['/clientes', 'Clientes'],
     ['/inventario', 'Inventario'],
     ['/rutas', 'Rutas'],
+    ['/proyeccion', 'Proyección'],
   ])('%s ya tiene contenido y no muestra el aviso de próximamente', async (path, name) => {
     mockBackend('authenticated', {
       'GET /api/orders/': () => [],
@@ -83,6 +96,7 @@ describe('estructura y navegación', () => {
       'GET /api/products/': () => [],
       'GET /api/routes/': () => [],
       'GET /api/settings/dispatch/': () => ({ origin_located: false, diesel_price: null }),
+      'GET /api/forecast/': () => makeForecast(),
     })
     renderApp(path)
 
@@ -90,15 +104,7 @@ describe('estructura y navegación', () => {
     expect(screen.queryByText('Esta sección estará disponible próximamente.')).not.toBeInTheDocument()
   })
 
-  it('Proyección sigue indicando que estará disponible próximamente', async () => {
-    mockBackend('authenticated')
-    renderApp('/proyeccion')
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Proyección' })).toBeInTheDocument()
-    expect(screen.getByText('Esta sección estará disponible próximamente.')).toBeInTheDocument()
-  })
-
-  it('en Inicio, solo Proyección lleva la marca "Próximamente"', async () => {
+  it('en Inicio, ninguna sección lleva la marca "Próximamente"', async () => {
     mockBackend('authenticated')
     renderApp('/')
     const tiles = within(await screen.findByRole('list', { name: 'Accesos a las secciones' })).getAllByRole('link')
@@ -108,12 +114,12 @@ describe('estructura y navegación', () => {
       'Clientes',
       'Inventario',
       'Rutas',
-      'Proyección, Próximamente',
+      'Proyección',
     ])
   })
 
   it('Proyección se puede abrir desde Inicio (acceso en teléfono)', async () => {
-    mockBackend('authenticated')
+    mockBackend('authenticated', { 'GET /api/forecast/': () => makeForecast() })
     const { user } = renderApp('/')
     const main = await screen.findByRole('main')
 

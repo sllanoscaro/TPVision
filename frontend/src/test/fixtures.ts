@@ -1,5 +1,6 @@
 import type { RouteDetail, RouteStop, RouteSummary, RouteVehicle } from '../lib/dispatch'
 import type { Customer } from '../lib/customers'
+import type { Forecast } from '../lib/forecast'
 import type { Order, OrderDetail } from '../lib/orders'
 import type { Product } from '../lib/products'
 
@@ -163,4 +164,19 @@ export function makeRoute(fields: Partial<RouteDetail> = {}): RouteDetail {
 export function routeSummary(route: RouteDetail): RouteSummary {
   const { date, status, vehicle, stop_count, pending_count, delivered_count, distance_m, km_per_liter, diesel_price, cost, collected, difference } = route
   return { date, status, vehicle, stop_count, pending_count, delivered_count, distance_m, km_per_liter, diesel_price, cost, collected, difference }
+}
+
+/** Proyección con ambos criterios (año anterior sin factor y ritmo reciente), hoy 12 de diciembre de 2026. */
+export function makeForecast(fields: Partial<Forecast> = {}): Forecast {
+  return {
+    window: { from: '2026-12-12', to: '2027-01-10' },
+    projection: 600,
+    range: { low: 150, high: 600 },
+    committed: { bags: 80, orders: 5 },
+    estimate: { bags: 600, method: 'last_year' },
+    last_year: { bags: 600, sold: 600, from: '2025-12-13', to: '2026-01-11', growth_factor: null },
+    recent: { bags: 150, sold: 210, from: '2026-10-31', to: '2026-12-11' },
+    stock: { in_warehouse: 250, difference: 350, stale: false },
+    ...fields,
+  }
 }
