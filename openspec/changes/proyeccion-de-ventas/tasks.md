@@ -2,13 +2,13 @@
 
 ## 1. Preparación
 
-- [ ] 1.1 Trabajar en la rama `feature/proyeccion-de-ventas`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
-- [ ] 1.2 Crear la app de Django `forecast` y registrarla en `INSTALLED_APPS` y sus URLs bajo `/api/` en `config/urls.py`. Agregar `backend/data/` a `.gitignore`. Verificar que `docker compose exec backend uv run python manage.py check` termina sin errores y que `git check-ignore backend/data/historial.csv` lo reporta como ignorado
+- [x] 1.1 Trabajar en la rama `feature/proyeccion-de-ventas`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
+- [x] 1.2 Crear la app de Django `forecast` y registrarla en `INSTALLED_APPS` y sus URLs bajo `/api/` en `config/urls.py`. Agregar `backend/data/` a `.gitignore`. Verificar que `docker compose exec backend uv run python manage.py check` termina sin errores y que `git check-ignore backend/data/historial.csv` lo reporta como ignorado
 
 ## 2. Historial de ventas (backend)
 
-- [ ] 2.1 Crear `SalesHistoryPeriod` (`start_date`, `end_date`, `bags`, `note`) con las restricciones `bags >= 0` y `start_date <= end_date`, y su migración. Verificar con `makemigrations --check` y con pruebas pytest que cada restricción rechaza un valor inválido
-- [ ] 2.2 Implementar la lectura y validación del CSV en `forecast/history.py`:
+- [x] 2.1 Crear `SalesHistoryPeriod` (`start_date`, `end_date`, `bags`, `note`) con las restricciones `bags >= 0` y `start_date <= end_date`, y su migración. Verificar con `makemigrations --check` y con pruebas pytest que cada restricción rechaza un valor inválido
+- [x] 2.2 Implementar la lectura y validación del CSV en `forecast/history.py`:
   - UTF-8 con o sin BOM;
   - encabezado `desde,hasta,bolsas,nota`;
   - fechas `AAAA-MM-DD`;
@@ -17,16 +17,16 @@
   - períodos ordenados sin traslapes ni huecos.
 
   Los errores se acumulan con su número de fila y un motivo en español. Verificar con pruebas pytest los escenarios de "Validación del historial" de la spec `sales-forecast`, incluido un archivo con varios errores a la vez
-- [ ] 2.3 Implementar el comando `import_sales_history <archivo> [--dry-run]`: reemplaza la tabla dentro de una transacción e informa períodos, total y fechas. Con `--dry-run`, muestra un resumen por mes sin guardar. Ante errores, `CommandError` sin tocar la tabla. Verificar con pruebas pytest (`call_command`) los escenarios de "Carga del historial", que `--dry-run` no escribe y que una carga fallida conserva el historial anterior
+- [x] 2.3 Implementar el comando `import_sales_history <archivo> [--dry-run]`: reemplaza la tabla dentro de una transacción e informa períodos, total y fechas. Con `--dry-run`, muestra un resumen por mes sin guardar. Ante errores, `CommandError` sin tocar la tabla. Verificar con pruebas pytest (`call_command`) los escenarios de "Carga del historial", que `--dry-run` no escribe y que una carga fallida conserva el historial anterior
 
 ## 3. Cálculo de la proyección (backend)
 
-- [ ] 3.1 Implementar `daily_sales(start, end)` en `forecast/projection.py`: reparte el historial por día hasta la fecha de corte y, después, suma las bolsas de los pedidos Entregados y Finalizados por fecha de `delivered_at` en hora de Chile. Implementar también el inicio de la serie y la regla de "período con datos". Verificar con pruebas pytest los escenarios de "Bolsas vendidas por día" y "Datos disponibles para estimar", incluida una entrega cerca de la medianoche en hora de Chile
-- [ ] 3.2 Implementar el comprometido de la ventana: pedidos Confirmados y Reprogramados con fecha de entrega hasta el último día, incluidos los atrasados. Verificar con pruebas pytest el escenario "Pedidos dentro y fuera de la ventana"
-- [ ] 3.3 Implementar el estimado según el año anterior (364 días antes, con el factor de crecimiento sobre 91 días) y según el ritmo reciente (42 días), y `project(today)`: elige el estimado, calcula la proyección y el rango, y redondea con `ROUND_HALF_UP`. Verificar con pruebas pytest con fechas fijas todos los escenarios de "Estimado según el año anterior", "Estimado según el ritmo reciente" y "Proyección y rango", y un caso de redondeo en ,5
-- [ ] 3.4 Agregar la comparación con el stock: suma de `in_warehouse` de `inventory.stock.levels()`, la diferencia y el indicador `stale`. Verificar con pruebas pytest los escenarios de "Comparación con el stock"
-- [ ] 3.5 Crear el endpoint `GET /api/forecast/` con la respuesta del design. Verificar con pruebas de API la forma de la respuesta con ambos criterios, solo uno y ninguno, y 401/403 sin sesión
-- [ ] 3.6 Verificar que todo el backend pasa con `docker compose exec backend uv run pytest`
+- [x] 3.1 Implementar `daily_sales(start, end)` en `forecast/projection.py`: reparte el historial por día hasta la fecha de corte y, después, suma las bolsas de los pedidos Entregados y Finalizados por fecha de `delivered_at` en hora de Chile. Implementar también el inicio de la serie y la regla de "período con datos". Verificar con pruebas pytest los escenarios de "Bolsas vendidas por día" y "Datos disponibles para estimar", incluida una entrega cerca de la medianoche en hora de Chile
+- [x] 3.2 Implementar el comprometido de la ventana: pedidos Confirmados y Reprogramados con fecha de entrega hasta el último día, incluidos los atrasados. Verificar con pruebas pytest el escenario "Pedidos dentro y fuera de la ventana"
+- [x] 3.3 Implementar el estimado según el año anterior (364 días antes, con el factor de crecimiento sobre 91 días) y según el ritmo reciente (42 días), y `project(today)`: elige el estimado, calcula la proyección y el rango, y redondea con `ROUND_HALF_UP`. Verificar con pruebas pytest con fechas fijas todos los escenarios de "Estimado según el año anterior", "Estimado según el ritmo reciente" y "Proyección y rango", y un caso de redondeo en ,5
+- [x] 3.4 Agregar la comparación con el stock: suma de `in_warehouse` de `inventory.stock.levels()`, la diferencia y el indicador `stale`. Verificar con pruebas pytest los escenarios de "Comparación con el stock"
+- [x] 3.5 Crear el endpoint `GET /api/forecast/` con la respuesta del design. Verificar con pruebas de API la forma de la respuesta con ambos criterios, solo uno y ninguno, y 401/403 sin sesión
+- [x] 3.6 Verificar que todo el backend pasa con `docker compose exec backend uv run pytest`
 
 ## 4. Sección Proyección (frontend)
 
