@@ -241,6 +241,12 @@ openspec validate <nombre-del-change> --strict
 
 El frontend también puede probarse y compilarse fuera de Docker, desde `frontend/`, con `npm install`, `npm test` y `npm run build`.
 
+### Prueba inestable conocida
+
+La prueba "iniciar el reparto pide confirmación y pasa la ruta a En curso" (`frontend/src/pages/routes/DraftRoute.test.tsx`) puede fallar de vez en cuando al correr la suite completa: se observó 1 falla en 10 corridas. Sola, siempre pasa, y no se pudo reproducir ni con 8 ejecuciones simultáneas del archivo. No depende de Google ni de otro servicio externo: usa un backend simulado.
+
+La causa probable es una condición de carrera. Con la máquina cargada, la prueba comprueba el título "En curso" justo después del aviso "Comenzó el reparto…", sin esperar, y el foco en "Avance del reparto" se mueve en el siguiente cuadro (`requestAnimationFrame`), con la espera de un segundo de Testing Library. Si falla, vuelve a correr la suite. Si se repite a menudo, la corrección es esperar el título con `waitFor` en la prueba.
+
 ## Estructura
 
 ```
