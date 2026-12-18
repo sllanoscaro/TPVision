@@ -16,7 +16,7 @@
 
 ## 3. Validación de OpenSpec
 
-- [ ] 3.1 Crear `scripts/validate-openspec.sh`, ejecutable:
+- [x] 3.1 Crear `scripts/validate-openspec.sh`, ejecutable:
   - `openspec validate --specs --strict`;
   - para cada change en curso con algún `specs/**/spec.md` o con `skip_specs: true` en su `.openspec.yaml`, `openspec validate <change> --strict`;
   - para los que solo tienen propuesta, una línea "solo propuesta, se omite";
