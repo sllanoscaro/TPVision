@@ -37,7 +37,7 @@
   Verificar la sintaxis con `actionlint` en un contenedor desechable (`rhysd/actionlint`)
 - [x] 4.2 Agregar el job `backend`:
   - servicio `postgres:19` con health check;
-  - `astral-sh/setup-uv@v10` con uv en la serie 0.11 y caché;
+  - `astral-sh/setup-uv@v10.4.2` con uv en la serie 0.11 y caché;
   - `uv sync --locked` y `uv run pytest` en `backend/`;
   - variables `POSTGRES_*` con valores de prueba escritos en el workflow, sin secretos.
 
@@ -56,7 +56,7 @@
   - caché `type=gha` con `scope` por imagen y `mode=max`.
 
   Verificar en local que `docker build -f backend/Dockerfile.prod backend` y su equivalente del frontend terminan sin errores, con tags temporales que se borran al terminar
-- [x] 4.6 Revisar el workflow completo con `actionlint` y confirmar los criterios de la spec: no usa `secrets.*`, no usa `pull_request_target`, no tiene pasos de `push`, `ssh` ni publicación, y fija las versiones mayores del diseño (checkout v7, setup-node v7, setup-uv v10, setup-buildx v4 y build-push v7)
+- [x] 4.6 Revisar el workflow completo con `actionlint` y confirmar los criterios de la spec: no usa `secrets.*`, no usa `pull_request_target`, no tiene pasos de `push`, `ssh` ni publicación, y fija las versiones mayores del diseño (checkout v7, setup-node v7, setup-uv v10.4.2, setup-buildx v4 y build-push v7)
 
 ## 5. Documentación
 

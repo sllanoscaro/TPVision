@@ -50,7 +50,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # La misma serie de uv que los Dockerfiles. Python sale de backend/.python-version.
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv no publica una etiqueta móvil de versión mayor: se fija la versión completa.
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.11.x"
           working-directory: backend

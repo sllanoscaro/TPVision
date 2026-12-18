@@ -62,7 +62,7 @@ Cada job aparece como un chequeo propio en el pull request. La matriz de imágen
 El job `backend`:
 
 1. levanta un contenedor de servicio `postgres:19`, la misma imagen que `compose.yaml` y `compose.prod.yaml`, con health check `pg_isready` y el puerto 5432 publicado en el runner;
-2. instala uv con `astral-sh/setup-uv@v10`, con la versión fija en la serie 0.11 de los Dockerfiles y la caché activada;
+2. instala uv con `astral-sh/setup-uv@v10.4.2`, con la versión fija en la serie 0.11 de los Dockerfiles y la caché activada;
 3. instala Python 3.14 desde `.python-version`; uv lo descarga si hace falta;
 4. corre `uv sync --locked`, que falla si `uv.lock` no coincide con `pyproject.toml`, como pide la spec;
 5. corre `uv run pytest`.
@@ -118,7 +118,7 @@ Cada acción se fija en su versión mayor más reciente, confirmada con los rele
 
 - `actions/checkout@v7`;
 - `actions/setup-node@v7`;
-- `astral-sh/setup-uv@v10`;
+- `astral-sh/setup-uv@v10.4.2`: esta acción no publica una etiqueta móvil `v10`, y la primera corrida falló por eso, así que se fija la versión completa;
 - `docker/setup-buildx-action@v4`;
 - `docker/build-push-action@v7`.
 
