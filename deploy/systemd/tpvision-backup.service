@@ -1,0 +1,11 @@
+# Respaldo de la base de producción (deploy/backup.sh). Lo dispara
+# tpvision-backup.timer; ver README, "Respaldos".
+[Unit]
+Description=Respaldo de la base de producción de TPVision
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=sllanoscaro
+ExecStart=/opt/tpvision/deploy/backup.sh

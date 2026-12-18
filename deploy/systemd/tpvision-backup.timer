@@ -1,0 +1,12 @@
+# Todos los días a las 04:00 de Chile, aunque el servidor esté en UTC. Con
+# Persistent=true, si el servidor estaba apagado a esa hora, se ejecuta al
+# arrancar.
+[Unit]
+Description=Respaldo diario de la base de producción de TPVision
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 America/Santiago
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -65,15 +65,15 @@
   - `PUBLIC_HOST=tpvision.duckdns.org` y `ALLOWED_EMAILS` con los correos actuales.
 
   Verificar con `stat -c %a .env` (debe dar `600`) y que `docker compose -f compose.prod.yaml config` no reporta variables faltantes
-- [ ] 5.2 Levantar con `docker compose -f compose.prod.yaml up -d --build`. Verificar que los tres servicios quedan `healthy` y que los logs de Caddy muestran el certificado obtenido para `tpvision.duckdns.org`
-- [ ] 5.3 Verificar desde este PC:
+- [x] 5.2 Levantar con `docker compose -f compose.prod.yaml up -d --build`. Verificar que los tres servicios quedan `healthy` y que los logs de Caddy muestran el certificado obtenido para `tpvision.duckdns.org`
+- [x] 5.3 Verificar desde este PC:
   - `https://tpvision.duckdns.org/` responde con un certificado válido de Let's Encrypt (`curl -v`);
   - `http://tpvision.duckdns.org/pedidos` redirige con 308 a HTTPS;
   - los encabezados HSTS, `nosniff` y de caché están presentes;
   - una solicitud con otro Host (`curl --resolve`) no llega a la aplicación;
   - los puertos 5432 y 8000 de `34.176.208.88` no responden (`nc -zv`).
 - [ ] 5.4 El usuario agrega en Google Cloud la URI de redirección `https://tpvision.duckdns.org/accounts/google/login/callback/` y el origen `https://tpvision.duckdns.org`. Verificar que el usuario inicia sesión en producción con un correo autorizado, que un correo no autorizado es rechazado y que las cookies `sessionid` y `csrftoken` tienen `Secure` (herramientas del navegador)
-- [ ] 5.5 Verificar con Playwright en producción:
+- [x] 5.5 Verificar con Playwright en producción:
   - la pantalla de ingreso carga sin errores de consola;
   - recargar una ruta interna, como `/pedidos`, lleva a la pantalla de ingreso y no a un 404;
   - `/api/me/` sin sesión responde 401 o 403.
