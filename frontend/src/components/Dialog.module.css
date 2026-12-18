@@ -1,0 +1,77 @@
+.dialog {
+  inline-size: min(var(--dialog-max), 100% - 2 * var(--space-4));
+  max-block-size: min(40rem, 100dvh - 2 * var(--space-4));
+  padding: var(--space-5);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+/* Sin esto, desplazar sobre el velo o dentro del diálogo mueve la página de atrás. */
+.dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--color-scrim);
+}
+
+.dialog[open] {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.description {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+/* La acción principal a la derecha; en pantallas angostas, los botones se apilan. */
+.actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.button {
+  flex: 1 1 10rem;
+  min-block-size: var(--target-size);
+  padding-inline: var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.secondary {
+  background: transparent;
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.danger {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.button:hover {
+  filter: brightness(1.1);
+}

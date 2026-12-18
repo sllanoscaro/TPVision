@@ -1,0 +1,231 @@
+.shell {
+  min-block-size: 100dvh;
+}
+
+/* --- Enlace para saltar al contenido -------------------------------------- */
+.skipLink {
+  position: fixed;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: var(--z-skip-link);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: var(--radius-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  translate: 0 calc(-100% - var(--space-4));
+}
+
+.skipLink:focus-visible {
+  translate: 0 0;
+}
+
+/* --- Encabezado ------------------------------------------------------------ */
+.header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-header);
+  padding-block-start: env(safe-area-inset-top, 0px);
+  background: var(--color-bg);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.headerInner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-block-size: var(--header-height);
+  max-inline-size: var(--content-max);
+  margin-inline: auto;
+  padding-inline: max(var(--space-4), env(safe-area-inset-left, 0px))
+    max(var(--space-4), env(safe-area-inset-right, 0px));
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-size);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand svg {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  color: var(--color-primary);
+}
+
+/* --- Barra superior (desde 1024 px) ---------------------------------------- */
+.topNav {
+  display: none;
+}
+
+.topNav ul {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.topLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-size);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.topLink svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.topLink:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+/* Sección actual: color, peso, fondo e icono relleno (no solo color). */
+.topLink[aria-current='page'] {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  font-weight: var(--weight-semibold);
+}
+
+/* --- Cerrar sesión: separado, a la derecha --------------------------------- */
+.logout {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-size);
+  margin-inline-start: auto;
+  padding-inline: var(--space-4);
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.logout:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+
+.logout:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.logout svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+/* --- Contenido ------------------------------------------------------------- */
+.main {
+  max-inline-size: var(--content-max);
+  margin-inline: auto;
+  padding: var(--space-5) max(var(--space-4), env(safe-area-inset-right, 0px))
+    calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + var(--space-5))
+    max(var(--space-4), env(safe-area-inset-left, 0px));
+}
+
+/* --- Barra inferior (bajo 1024 px) ----------------------------------------- */
+.bottomNav {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: var(--z-bottom-nav);
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  background: var(--color-surface);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.bottomNav ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.bottomLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-block-size: var(--bottom-nav-height);
+  padding-inline: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.bottomLink span {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.bottomLink svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+}
+
+/* El anillo de foco queda dentro de la barra, sin cortarse en los bordes. */
+.bottomLink:focus-visible {
+  outline-offset: -4px;
+  border-radius: var(--radius-md);
+}
+
+.bottomLink[aria-current='page'] {
+  color: var(--color-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.bottomLink[aria-current='page'] svg {
+  padding-inline: var(--space-3);
+  box-sizing: content-box;
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-full);
+}
+
+@media (width >= 1024px) {
+  .topNav {
+    display: block;
+  }
+
+  .bottomNav {
+    display: none;
+  }
+
+  .main {
+    padding-block: var(--space-6);
+  }
+}
+
+@media (forced-colors: active) {
+  .topLink[aria-current='page'],
+  .bottomLink[aria-current='page'] {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+}

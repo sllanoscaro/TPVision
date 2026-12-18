@@ -1,0 +1,108 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-block-size: 100dvh;
+  padding: max(var(--space-5), env(safe-area-inset-top, 0px)) var(--space-4)
+    max(var(--space-5), env(safe-area-inset-bottom, 0px));
+}
+
+.card {
+  display: grid;
+  gap: var(--space-6);
+  inline-size: min(100%, 26rem);
+  padding: var(--space-6) var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.brand {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.logo {
+  inline-size: 3rem;
+  block-size: 3rem;
+  color: var(--color-primary);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.subtitle {
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-block-size: 3rem;
+  padding-inline: var(--space-5);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 0;
+  border-radius: var(--radius-full);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter var(--duration-fast) var(--ease-out);
+}
+
+.google:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.google:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.google svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.error,
+.info {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.error svg,
+.info svg {
+  flex-shrink: 0;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.error {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.info {
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+.info svg {
+  color: var(--color-primary);
+}

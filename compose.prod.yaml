@@ -1,0 +1,94 @@
+# Entorno de PRODUCCIÓN, en el servidor. Uso (ver README, "Producción"):
+#   cp .env.prod.example .env && chmod 600 .env   # y completarlo
+#   docker compose -f compose.prod.yaml up -d --build
+# Solo Caddy (web) publica puertos: 80 y 443. El backend y la base de datos
+# quedan en la red interna de Docker.
+# El nombre difiere del proyecto de desarrollo (tpvision): nunca comparten
+# volúmenes, aunque se levanten en el mismo equipo.
+name: tpvision-prod
+
+services:
+  db:
+    image: postgres:19
+    restart: unless-stopped
+    # Solo las variables de PostgreSQL, no los demás secretos del .env.
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Falta POSTGRES_DB en .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Falta POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+    volumes:
+      # Desde la imagen 18, los datos viven bajo /var/lib/postgresql.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Fijo aquí y no en .env: un .env incompleto no puede encender DEBUG.
+      DJANGO_DEBUG: "false"
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Sano si Django responde con su dominio: /api/me/ sin sesión da 401/403.
+    # Un 400 (Host rechazado) o un 500 cuentan como fallo.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, urllib.error, urllib.request
+          req = urllib.request.Request("http://localhost:8000/api/me/", headers={"Host": os.environ["PUBLIC_HOST"]})
+          try:
+              urllib.request.urlopen(req, timeout=5)
+              ok = True
+          except urllib.error.HTTPError as error:
+              ok = error.code in (401, 403)
+          raise SystemExit(0 if ok else 1)
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Falta PUBLIC_HOST en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # La carpeta, no el archivo: un archivo montado fija su inode y no ve
+      # el Caddyfile nuevo que deja `git checkout` (ver deploy/publish.sh).
+      - ./deploy/caddy:/etc/caddy:ro
+      # Certificados y cuenta ACME: deben sobrevivir a las reconstrucciones.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    # La API de administración de Caddy responde solo dentro del contenedor.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

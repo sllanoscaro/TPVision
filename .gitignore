@@ -1,0 +1,34 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+!.env.prod.example
+.claude/
+
+# Notas de traspaso entre sesiones
+handoff.md
+
+# Python / UV
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+backend/staticfiles/
+
+# Node / Vite
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+*.log
+
+# Historial de ventas del negocio (CSV que se carga con import_sales_history)
+backend/data/

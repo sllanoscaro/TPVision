@@ -1,0 +1,192 @@
+/* Formularios: una columna, etiquetas arriba, campos de al menos 44 px. */
+.form {
+  display: grid;
+  gap: var(--space-5);
+  max-inline-size: var(--field-max);
+}
+
+.fieldset {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.legend {
+  padding-inline: var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-2));
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.label {
+  font-weight: var(--weight-medium);
+}
+
+.required {
+  color: var(--color-primary);
+}
+
+.control {
+  inline-size: 100%;
+  min-block-size: var(--target-size);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--color-text-muted);
+}
+
+.control:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+  border-color: var(--color-primary);
+}
+
+.control[aria-invalid='true'] {
+  border-color: var(--color-danger);
+  border-width: 2px;
+}
+
+.control:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Iconos nativos de fecha y hora visibles en el tema oscuro. */
+.control::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+}
+
+select.control {
+  appearance: none;
+  padding-inline-end: var(--space-6);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
+    linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
+  background-position:
+    right 1.1rem center,
+    right 0.75rem center;
+  background-size: 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.error svg {
+  flex-shrink: 0;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  margin-block-start: 0.1rem;
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Dos campos lado a lado (por ejemplo, hora de inicio y término). */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--target-size);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.checkbox input {
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* --- Resumen de errores ---------------------------------------------------- */
+.summary {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--color-danger-soft);
+  border: 2px solid var(--color-danger);
+  border-radius: var(--radius-lg);
+}
+
+.summary:focus-visible,
+.summary:focus {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.summaryTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-danger);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.summaryTitle svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.summaryList {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-6);
+  list-style: disc;
+  color: var(--color-danger);
+}
+
+.summaryList a {
+  display: inline-block;
+  padding-block: var(--space-1);
+  color: var(--color-danger);
+  text-underline-offset: 0.2em;
+}

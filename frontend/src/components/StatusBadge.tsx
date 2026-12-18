@@ -1,0 +1,38 @@
+import { ArrowCounterClockwise, CalendarCheck, CheckCircle, Clock, Package, Truck, XCircle } from '@phosphor-icons/react'
+import type { Icon } from '@phosphor-icons/react'
+import { STATUS_LABELS } from '../lib/orders'
+import type { OrderStatus } from '../lib/orders'
+import styles from './StatusBadge.module.css'
+
+type Tone = 'neutral' | 'info' | 'primary' | 'warning' | 'success' | 'danger'
+
+/** El icono y el texto dicen el estado; el color solo lo refuerza. */
+const STATUS_STYLE: Record<OrderStatus, { icon: Icon; tone: Tone }> = {
+  PENDING: { icon: Clock, tone: 'neutral' },
+  CONFIRMED: { icon: CalendarCheck, tone: 'info' },
+  OUT_FOR_DELIVERY: { icon: Truck, tone: 'primary' },
+  RESCHEDULED: { icon: ArrowCounterClockwise, tone: 'warning' },
+  DELIVERED: { icon: Package, tone: 'success' },
+  FINALIZED: { icon: CheckCircle, tone: 'success' },
+  CANCELLED: { icon: XCircle, tone: 'danger' },
+}
+
+export function StatusBadge({ status }: { status: OrderStatus }) {
+  const { icon: StatusIcon, tone } = STATUS_STYLE[status]
+  return (
+    <span className={`${styles.badge} ${styles[tone]}`}>
+      <StatusIcon weight="bold" aria-hidden="true" />
+      {STATUS_LABELS[status]}
+    </span>
+  )
+}
+
+/** Insignia genérica (por ejemplo "Desactivado" o "Pagado"). */
+export function Tag({ tone = 'neutral', icon: TagIcon, children }: { tone?: Tone; icon?: Icon; children: string }) {
+  return (
+    <span className={`${styles.badge} ${styles[tone]}`}>
+      {TagIcon && <TagIcon weight="bold" aria-hidden="true" />}
+      {children}
+    </span>
+  )
+}

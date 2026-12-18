@@ -1,0 +1,171 @@
+.form {
+  max-inline-size: 44rem;
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-inline-start: 4px solid var(--color-info);
+  border-radius: var(--radius-md);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+/* Buscador de clientes */
+.results {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.result {
+  display: grid;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: var(--target-size);
+  padding: var(--space-3);
+  background: var(--color-bg);
+  color: inherit;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.result:hover {
+  border-color: var(--color-primary);
+}
+
+.result:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.resultName {
+  font-weight: var(--weight-semibold);
+}
+
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.chosenText {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+}
+
+.group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.groupLegend {
+  padding: 0;
+  margin-block-end: var(--space-1);
+  font-weight: var(--weight-medium);
+}
+
+/* Líneas de productos */
+.lines {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 7rem) auto;
+  grid-template-areas:
+    'product product remove'
+    'quantity total total';
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.lineProduct {
+  grid-area: product;
+}
+
+.lineQuantity {
+  grid-area: quantity;
+}
+
+.lineTotal {
+  grid-area: total;
+  justify-self: end;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+
+.lineRemove {
+  grid-area: remove;
+}
+
+@media (width >= 640px) {
+  .line {
+    grid-template-columns: minmax(0, 1fr) 7rem minmax(6rem, auto) auto;
+    grid-template-areas: 'product quantity total remove';
+  }
+}
+
+/* Montos */
+.amounts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.amountRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.amountRow dd {
+  margin: 0;
+}
+
+.totalRow {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.negative {
+  color: var(--color-danger);
+}
