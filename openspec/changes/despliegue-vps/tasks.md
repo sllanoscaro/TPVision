@@ -72,12 +72,12 @@
   - los encabezados HSTS, `nosniff` y de caché están presentes;
   - una solicitud con otro Host (`curl --resolve`) no llega a la aplicación;
   - los puertos 5432 y 8000 de `34.176.208.88` no responden (`nc -zv`).
-- [ ] 5.4 El usuario agrega en Google Cloud la URI de redirección `https://tpvision.duckdns.org/accounts/google/login/callback/` y el origen `https://tpvision.duckdns.org`. Verificar que el usuario inicia sesión en producción con un correo autorizado, que un correo no autorizado es rechazado y que las cookies `sessionid` y `csrftoken` tienen `Secure` (herramientas del navegador)
+- [x] 5.4 El usuario agrega en Google Cloud la URI de redirección `https://tpvision.duckdns.org/accounts/google/login/callback/` y el origen `https://tpvision.duckdns.org`. Verificar que el usuario inicia sesión en producción con un correo autorizado, que un correo no autorizado es rechazado y que las cookies `sessionid` y `csrftoken` tienen `Secure` (herramientas del navegador)
 - [x] 5.5 Verificar con Playwright en producción:
   - la pantalla de ingreso carga sin errores de consola;
   - recargar una ruta interna, como `/pedidos`, lleva a la pantalla de ingreso y no a un 404;
   - `/api/me/` sin sesión responde 401 o 403.
-- [ ] 5.6 Verificar que la base de producción parte vacía: sin productos, clientes, pedidos ni movimientos, con `manage.py shell` en el contenedor y en la interfaz tras iniciar sesión. Luego crear un cliente de prueba con dirección, comprobar que queda ubicado en el mapa y borrarlo
+- [x] 5.6 Verificar que la base de producción parte vacía: sin productos, clientes, pedidos ni movimientos, con `manage.py shell` en el contenedor y en la interfaz tras iniciar sesión. Luego crear un cliente de prueba con dirección, comprobar que queda ubicado en el mapa y borrarlo
 - [x] 5.7 Documentar en el README, sección "Producción":
   - la arquitectura;
   - la preparación del servidor;
@@ -100,7 +100,7 @@
   - un `.dump` con fecha de 15 días (`touch -d`) se borra y uno de 13 días se conserva;
   - con `db` detenido, el script sale con error y no borra los respaldos existentes.
 - [x] 6.2 Crear `deploy/systemd/tpvision-backup.service` y `tpvision-backup.timer`, con `OnCalendar=*-*-* 04:00:00 America/Santiago` y `Persistent=true`, e instalarlos en el servidor. Verificar con `systemctl list-timers`, que debe mostrar la próxima ejecución a las 04:00 de Chile, y con `systemctl start tpvision-backup.service`, que debe crear un respaldo y registrarlo en `journalctl -u tpvision-backup`
-- [ ] 6.3 Crear `deploy/restore.sh <archivo>`:
+- [x] 6.3 Crear `deploy/restore.sh <archivo>`:
   1. pide confirmación;
   2. detiene `backend` y `web`;
   3. ejecuta `pg_restore --clean --if-exists --no-owner`;
