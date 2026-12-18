@@ -2,12 +2,12 @@
 
 ## 1. Preparación
 
-- [ ] 1.1 Trabajar en la rama `feature/despliegue-vps`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
+- [x] 1.1 Trabajar en la rama `feature/despliegue-vps`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
 
 ## 2. Modo producción en el backend
 
-- [ ] 2.1 Agregar `gunicorn` a las dependencias de `backend/pyproject.toml` y actualizar `uv.lock`. Verificar con `uv lock --check` y con `uv run gunicorn --version` dentro del contenedor de desarrollo
-- [ ] 2.2 En `config/settings.py`, con `DJANGO_DEBUG` falso:
+- [x] 2.1 Agregar `gunicorn` a las dependencias de `backend/pyproject.toml` y actualizar `uv.lock`. Verificar con `uv lock --check` y con `uv run gunicorn --version` dentro del contenedor de desarrollo
+- [x] 2.2 En `config/settings.py`, con `DJANGO_DEBUG` falso:
   - exigir `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD` y `PUBLIC_HOST`, con un error que nombre solo la variable que falta;
   - `ALLOWED_HOSTS = [PUBLIC_HOST]` y `CSRF_TRUSTED_ORIGINS` con `https://PUBLIC_HOST`;
   - `SECURE_PROXY_SSL_HEADER`;
@@ -20,8 +20,8 @@
   - las cookies salen con `Secure`;
   - un error 500 responde sin traza y queda en el log;
   - sin `DJANGO_DEBUG`, la configuración de desarrollo queda igual que antes.
-- [ ] 2.3 Crear `.env.prod.example` con los nombres de las variables de producción y una línea de explicación por cada una, sin valores secretos. Verificar con `git check-ignore` que `.env` sigue ignorado y que `.env.prod.example` no lo está
-- [ ] 2.4 Verificar que todo el backend pasa con `docker compose exec backend uv run pytest`
+- [x] 2.3 Crear `.env.prod.example` con los nombres de las variables de producción y una línea de explicación por cada una, sin valores secretos. Verificar con `git check-ignore` que `.env` sigue ignorado y que `.env.prod.example` no lo está
+- [x] 2.4 Verificar que todo el backend pasa con `docker compose exec backend uv run pytest`
 
 ## 3. Imágenes y compose de producción
 
