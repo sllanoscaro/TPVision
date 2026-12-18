@@ -78,7 +78,7 @@
   - recargar una ruta interna, como `/pedidos`, lleva a la pantalla de ingreso y no a un 404;
   - `/api/me/` sin sesión responde 401 o 403.
 - [ ] 5.6 Verificar que la base de producción parte vacía: sin productos, clientes, pedidos ni movimientos, con `manage.py shell` en el contenedor y en la interfaz tras iniciar sesión. Luego crear un cliente de prueba con dirección, comprobar que queda ubicado en el mapa y borrarlo
-- [ ] 5.7 Documentar en el README, sección "Producción":
+- [x] 5.7 Documentar en el README, sección "Producción":
   - la arquitectura;
   - la preparación del servidor;
   - el `.env` de producción;
@@ -112,11 +112,11 @@
   3. borrarlos o modificarlos;
   4. restaurar y comprobar en la interfaz que volvieron;
   5. dejar la base vacía otra vez.
-- [ ] 6.4 Documentar en el README los respaldos: dónde quedan, la retención, cómo revisar el timer, la restauración paso a paso, la copia manual al PC con `scp` y la recomendación opcional de snapshots del disco en GCP. Verificar que los comandos documentados son los usados en 6.1 a 6.3
+- [x] 6.4 Documentar en el README los respaldos: dónde quedan, la retención, cómo revisar el timer, la restauración paso a paso, la copia manual al PC con `scp` y la recomendación opcional de snapshots del disco en GCP. Verificar que los comandos documentados son los usados en 6.1 a 6.3
 
 ## 7. Publicación de versiones
 
-- [ ] 7.1 Crear `deploy/publish.sh [ref]`, con `origin/develop` por defecto:
+- [x] 7.1 Crear `deploy/publish.sh [ref]`, con `origin/develop` por defecto:
   1. anota el commit actual;
   2. ejecuta `backup.sh` y aborta si falla;
   3. `git fetch` y `checkout --detach <ref>`;
@@ -127,14 +127,14 @@
   - publicar un commit nuevo de `feature/despliegue-vps` deja los servicios sanos y los datos intactos;
   - publicar el commit anterior vuelve atrás;
   - con un plazo artificialmente corto, o con el backend forzado a fallar, el script informa la falla y el comando de vuelta.
-- [ ] 7.2 Documentar en el README la publicación de versiones y la vuelta atrás, incluido el caso de una migración que no se puede revertir, que se resuelve restaurando el respaldo previo. Verificar que coincide con el comportamiento de 7.1
+- [x] 7.2 Documentar en el README la publicación de versiones y la vuelta atrás, incluido el caso de una migración que no se puede revertir, que se resuelve restaurando el respaldo previo. Verificar que coincide con el comportamiento de 7.1
 
 ## 8. Verificación integral
 
-- [ ] 8.1 Reiniciar la VM (`sudo reboot`). Verificar que, sin intervención, la aplicación vuelve a responder por HTTPS, los tres servicios quedan `healthy`, el swap está activo y el timer de respaldos sigue programado
-- [ ] 8.2 Matar desde el host el proceso principal del contenedor `backend` (`kill -9` del PID de `docker inspect`). Verificar que el contenedor se vuelve a levantar solo y queda `healthy`
+- [x] 8.1 Reiniciar la VM (`sudo reboot`). Verificar que, sin intervención, la aplicación vuelve a responder por HTTPS, los tres servicios quedan `healthy`, el swap está activo y el timer de respaldos sigue programado
+- [x] 8.2 Matar desde el host el proceso principal del contenedor `backend` (`kill -9` del PID de `docker inspect`). Verificar que el contenedor se vuelve a levantar solo y queda `healthy`
 - [x] 8.3 El usuario crea una key de Google Maps solo para producción, restringida a Geocoding API, Routes API y la IP `34.176.208.88`, y la deja en el `.env` local como `GOOGLE_MAPS_API_KEY_PRODUCTION`. Verificar que desde el servidor responden Geocoding (`OK`) y Routes (`ROUTE_EXISTS`), y que desde otra IP Google la rechaza con `REQUEST_DENIED`. La ubicación de un cliente en la interfaz de producción se prueba en la tarea 5.6
-- [ ] 8.4 Verificar que el entorno local sigue funcionando con `docker compose exec backend uv run pytest` y `docker compose exec frontend npm test`, y que `openspec validate despliegue-vps --strict` pasa
+- [x] 8.4 Verificar que el entorno local sigue funcionando con `docker compose exec backend uv run pytest` y `docker compose exec frontend npm test`, y que `openspec validate despliegue-vps --strict` pasa
 
 ## Workflow follow-up
 
