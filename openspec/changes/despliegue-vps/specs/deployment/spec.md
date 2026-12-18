@@ -120,7 +120,7 @@ SHALL existir un procedimiento documentado para restaurar la base de producción
 - **THEN** la base queda con los datos que tenía al momento del respaldo y la aplicación funciona con ellos
 
 ### Requirement: Publicación de versiones
-SHALL existir un procedimiento documentado para publicar en producción una versión de la rama `develop`: obtener el código, reconstruir los servicios, aplicar las migraciones y comprobar que los servicios quedan sanos.
+SHALL existir un procedimiento documentado para publicar en producción una versión de la rama `main`, la única que llega a producción: obtener el código, reconstruir los servicios, aplicar las migraciones y comprobar que los servicios quedan sanos.
 
 #### Scenario: Publicación exitosa
 - **WHEN** se sigue el procedimiento con una versión que incluye migraciones

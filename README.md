@@ -381,10 +381,11 @@ Tras editar `.env`, recrear el servicio afectado para que lea los valores nuevos
 
 ```bash
 cd /opt/tpvision
-deploy/publish.sh                 # publica origin/develop
-deploy/publish.sh feature/otra    # una rama de origin
-deploy/publish.sh 2b6f927         # un commit (también sirve para volver atrás)
+deploy/publish.sh                 # publica origin/main (lo normal)
+deploy/publish.sh 2b6f927         # un commit: sirve para volver atrás
 ```
+
+Producción publica solo `main`. Una versión llega ahí con un release: un merge de `develop` en `main` (o un `hotfix/*`), y después se ejecuta `deploy/publish.sh` en el servidor. El despliegue es manual: no hay CD. Ver [Ramas y entornos](#ramas-y-entornos).
 
 El script:
 
@@ -454,6 +455,19 @@ docker compose -f compose.prod.yaml exec backend python manage.py import_sales_h
 docker compose -f compose.prod.yaml exec backend python manage.py import_sales_history /tmp/historial.csv
 rm /tmp/historial.csv
 ```
+
+## Ramas y entornos
+
+| Rama | Para qué | Entorno |
+| :--- | :------- | :------ |
+| `feature/<change>` | Implementar un change de OpenSpec. Sale de `develop` y vuelve a `develop` con merge `--no-ff` | Local (`compose.yaml`) |
+| `develop` | Integración: lo terminado y verificado | Local |
+| `main` | Producción: solo recibe releases desde `develop` y `hotfix/*`, siempre con merge `--no-ff` | https://tpvision.duckdns.org |
+| `hotfix/<tema>` | Arreglo urgente de producción. Sale de `main` y vuelve a `main` y a `develop` | Local, luego producción |
+
+- El release (`develop` → `main`) lo decide el administrador del proyecto. Después se publica a mano en el servidor con `deploy/publish.sh`.
+- Las ramas integradas se borran en local. Las remotas, a mano desde GitHub.
+- **WhatsApp (Meta):** en local, un emisor falso y webhooks simulados firmados (`X-Hub-Signature-256`) cubren la lógica sin llamar a Meta. Para probar de punta a punta en local se usa el número de prueba de Meta, con su webhook apuntando a `localhost` publicado con Tailscale Funnel mediante un override de webhook por número. El chip real solo se usa en producción, con una prueba de humo después de cada release.
 
 ## Pruebas
 

@@ -180,7 +180,7 @@ El modo de desarrollo no cambia: los valores por defecto y `REMOTE_HOST` funcion
 
 ### 8. Publicación con `deploy/publish.sh [ref]`
 
-Por defecto publica `origin/develop`. Hace esto:
+Por defecto publica `origin/main`: `main` es la rama de producción y solo recibe releases desde `develop` o hotfixes. El argumento permite publicar otra rama o un commit, sobre todo para volver atrás. Hace esto:
 
 1. anota el commit actual, para poder volver;
 2. ejecuta `deploy/backup.sh`; si falla, aborta;

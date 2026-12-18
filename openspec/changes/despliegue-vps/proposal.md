@@ -16,7 +16,7 @@ Por eso este change va primero: los changes `avisos-de-pedidos-whatsapp`, `aviso
 - **Arranque automático.** Los servicios vuelven a levantarse solos tras un reinicio de la VPS o una caída de un contenedor.
 - **Respaldos de la base de datos.** Se hacen automáticamente cada día y se guardan fuera del contenedor, con una retención definida y un procedimiento de restauración documentado y probado.
 - **Secretos de producción.** Se guardan en un `.env` de la VPS, fuera de git, con las mismas variables que el entorno local más las de producción, como el dominio y los orígenes permitidos.
-- **Publicación de versiones.** Hay un procedimiento documentado para actualizar la VPS con una versión de `develop`: obtener el código, reconstruir, migrar y comprobar que los servicios queden sanos.
+- **Publicación de versiones.** Hay un procedimiento documentado para actualizar la VPS con una versión de `main`, la rama de producción: obtener el código, reconstruir, migrar y comprobar que los servicios queden sanos.
 - **El entorno local no cambia.** `compose.yaml`, la recarga automática y el acceso opcional por Tailscale siguen igual para desarrollar.
 
 Datos de partida: la base de producción parte vacía. Los productos, los clientes y el historial de ventas se cargan ahí. Los datos de prueba del PC no se migran.

@@ -116,7 +116,7 @@
 
 ## 7. Publicación de versiones
 
-- [x] 7.1 Crear `deploy/publish.sh [ref]`, con `origin/develop` por defecto:
+- [x] 7.1 Crear `deploy/publish.sh [ref]`, con `origin/main` por defecto (al principio era `origin/develop`; cambió cuando `main` pasó a ser la rama de producción):
   1. anota el commit actual;
   2. ejecuta `backup.sh` y aborta si falla;
   3. `git fetch` y `checkout --detach <ref>`;
@@ -138,7 +138,7 @@
 
 ## Workflow follow-up
 
-- Integrar `feature/despliegue-vps` en `develop`, y en el servidor publicar `origin/develop` con `deploy/publish.sh`.
+- Integrar `feature/despliegue-vps` en `develop`, hacer el primer release a `main` y, en el servidor, publicar `origin/main` con `deploy/publish.sh`.
 - Archivar el change `despliegue-vps` y verificar que se crea la spec `deployment`.
 - Con el administrador, cargar en producción los productos, los clientes y el historial de ventas de REQ-05 (`import_sales_history --dry-run` y luego la carga real).
 - Seguir con el change `avisos-de-pedidos-whatsapp`, que agrega `/webhooks/*` al matcher `@backend` del Caddyfile.

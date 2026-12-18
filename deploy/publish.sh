@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publica una versión en producción (ver README, "Publicar una versión").
 # Uso: deploy/publish.sh [ref]
-#   ref: rama de origin (develop, feature/x...), origin/<rama> o un commit.
-#   Por defecto, origin/develop.
+#   ref: rama de origin, origin/<rama> o un commit (p. ej. para volver atrás).
+#   Por defecto, origin/main: la rama de producción.
 # Pasos: respaldo previo, obtener el código, reconstruir y levantar, y esperar a
 # que los servicios queden sanos. Si no quedan sanos, muestra sus logs y cómo
 # volver a la versión anterior.
@@ -12,7 +12,7 @@ set -euo pipefail
 # que el `git checkout` que reemplaza este archivo no afecta la ejecución.
 main() {
     local app_dir="${APP_DIR:-/opt/tpvision}"
-    local ref="${1:-origin/develop}"
+    local ref="${1:-origin/main}"
     local wait_timeout="${WAIT_TIMEOUT:-300}"
 
     cd "$app_dir"

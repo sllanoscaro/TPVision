@@ -19,6 +19,33 @@ context: |
   y por qué, y el siguiente paso a realizar. Al retomar el trabajo, leerlo si
   existe.
 
+  Ramas y entornos (Gitflow):
+  - feature/<nombre-del-change>: sale de develop y vuelve a develop con merge
+    --no-ff cuando el change está implementado y verificado.
+  - develop: rama de integración. Se prueba en el entorno local (compose.yaml).
+    Los commits que solo tocan documentación o artefactos de OpenSpec pueden ir
+    directo a develop.
+  - main: rama de producción (https://tpvision.duckdns.org). Solo recibe
+    releases desde develop o ramas hotfix/*, siempre con merge --no-ff. El
+    release lo decide el usuario: nunca se hace merge a main sin que lo pida.
+  - hotfix/<tema>: sale de main para un arreglo urgente de producción y vuelve a
+    main y a develop.
+  - Despliegue manual (sin CD): tras un release, en el servidor se ejecuta
+    deploy/publish.sh, que por defecto publica origin/main. Producción no
+    publica otras ramas, salvo un commit anterior para volver atrás.
+  - Las ramas integradas se borran solo en local; las remotas las borra el
+    usuario.
+
+  Servicios de Meta (WhatsApp Cloud API, WhatsApp Flows): la lógica se
+  desarrolla y prueba en local con un emisor falso y webhooks simulados firmados
+  (X-Hub-Signature-256), sin llamar a Meta. La prueba de punta a punta en local
+  usa el número de prueba de Meta, con su webhook apuntando al entorno local
+  publicado con Tailscale Funnel mediante un override de webhook por número (o,
+  si no sirve, una app de Meta de desarrollo aparte). El chip real y sus
+  credenciales solo se usan en producción, con una prueba de humo después de
+  cada release. Nunca se envían mensajes a clientes reales desde el entorno
+  local.
+
 rules:
   proposal:
     - &espanol >-
@@ -30,6 +57,11 @@ rules:
   design:
     - *espanol
     - &uiux Usar el skill ui-ux-pro-max para toda planificación de diseño UI/UX.
+    - >-
+      Si el change integra un servicio externo que solo funciona con una URL
+      pública (por ejemplo, webhooks de Meta), explicar cómo se desarrolla y
+      prueba en local y qué queda para la prueba de humo en producción, según la
+      sección "Servicios de Meta" del contexto.
   tasks:
     - *espanol
     - *uiux
@@ -41,7 +73,11 @@ operations:
       - >-
         En tareas de código web, usar el skill modern-web-guidance para las buenas
         prácticas generales.
-      - Organizar y nombrar las ramas según Gitflow.
+      - >-
+        Seguir "Ramas y entornos" del contexto: implementar en
+        feature/<nombre-del-change> creada desde develop, e integrar en develop
+        con merge --no-ff solo después de verificar el change. No hacer merge a
+        main ni publicar en producción sin que el usuario lo pida.
       - >-
         Al terminar tareas que afecten el frontend, verificar el resultado en el
         navegador con el MCP de Playwright (flujos principales, errores de
@@ -53,4 +89,7 @@ operations:
   archive:
     guidance:
       - Escribir en español.
-      - Organizar y nombrar las ramas según Gitflow.
+      - >-
+        Archivar en develop, después de integrar la rama del change, y borrar la
+        rama local integrada. Llevar el resultado a main es un release que
+        decide el usuario ("Ramas y entornos" del contexto).
