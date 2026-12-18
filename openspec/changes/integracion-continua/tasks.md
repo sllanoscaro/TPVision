@@ -29,34 +29,34 @@
 
 ## 4. Workflow de GitHub Actions
 
-- [ ] 4.1 Crear `.github/workflows/ci.yml` con:
+- [x] 4.1 Crear `.github/workflows/ci.yml` con:
   - los eventos `pull_request` y `push` a `develop` y `main`, y `workflow_dispatch`;
   - la concurrencia por ref, que cancela solo en pull requests;
   - `permissions: contents: read`.
 
   Verificar la sintaxis con `actionlint` en un contenedor desechable (`rhysd/actionlint`)
-- [ ] 4.2 Agregar el job `backend`:
+- [x] 4.2 Agregar el job `backend`:
   - servicio `postgres:19` con health check;
   - `astral-sh/setup-uv@v10` con uv en la serie 0.11 y caché;
   - `uv sync --locked` y `uv run pytest` en `backend/`;
   - variables `POSTGRES_*` con valores de prueba escritos en el workflow, sin secretos.
 
   Verificar en local la misma secuencia con un contenedor `postgres:19` desechable en una red propia, y uv en un contenedor `python:3.14-slim` con el código montado: la suite pasa sin `.env`, sin las claves de Google ni las de Meta
-- [ ] 4.3 Agregar el job `frontend`:
+- [x] 4.3 Agregar el job `frontend`:
   - `actions/setup-node@v7` con Node 24 y caché de npm sobre `frontend/package-lock.json`;
   - `npm ci`, `npx tsc -b`, `npm run lint` y `npm test`;
   - lint y pruebas con `if: ${{ !cancelled() }}`, para que corran aunque fallen los tipos.
 
   Verificar en local la misma secuencia en un contenedor `node:24-slim` desechable con el código montado y `--user "$(id -u):$(id -g)"`: pasa, y oxlint muestra sus advertencias con código 0
-- [ ] 4.4 Agregar el job `openspec`: Node 24, `npm install -g @fission-ai/openspec@2.3.0` y `scripts/validate-openspec.sh`. Verificar en local que el script pasa con esa versión del CLI instalada con npm en un contenedor desechable
-- [ ] 4.5 Agregar el job `imagenes`:
+- [x] 4.4 Agregar el job `openspec`: Node 24, `npm install -g @fission-ai/openspec@2.3.0` y `scripts/validate-openspec.sh`. Verificar en local que el script pasa con esa versión del CLI instalada con npm en un contenedor desechable
+- [x] 4.5 Agregar el job `imagenes`:
   - matriz `backend` y `frontend`;
   - `docker/setup-buildx-action@v4` y `docker/build-push-action@v7`;
   - `context: <carpeta>`, `file: <carpeta>/Dockerfile.prod` y `push: false`;
   - caché `type=gha` con `scope` por imagen y `mode=max`.
 
   Verificar en local que `docker build -f backend/Dockerfile.prod backend` y su equivalente del frontend terminan sin errores, con tags temporales que se borran al terminar
-- [ ] 4.6 Revisar el workflow completo con `actionlint` y confirmar los criterios de la spec: no usa `secrets.*`, no usa `pull_request_target`, no tiene pasos de `push`, `ssh` ni publicación, y fija las versiones mayores del diseño (checkout v7, setup-node v7, setup-uv v10, setup-buildx v4 y build-push v7)
+- [x] 4.6 Revisar el workflow completo con `actionlint` y confirmar los criterios de la spec: no usa `secrets.*`, no usa `pull_request_target`, no tiene pasos de `push`, `ssh` ni publicación, y fija las versiones mayores del diseño (checkout v7, setup-node v7, setup-uv v10, setup-buildx v4 y build-push v7)
 
 ## 5. Documentación
 

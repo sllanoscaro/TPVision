@@ -1,0 +1,119 @@
+# Integración continua (ver README, "Integración continua"). Solo verifica:
+# no usa secretos, no se conecta al servidor y no publica nada. La publicación
+# en producción sigue siendo manual con deploy/publish.sh.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+# Un push nuevo a un pull request cancela la corrida anterior. Los push a
+# develop y main no se cancelan: cada release queda con su resultado.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      # La misma imagen que compose.yaml y compose.prod.yaml.
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_DB: tpvision
+          POSTGRES_USER: tpvision
+          POSTGRES_PASSWORD: solo-para-ci
+        options: >-
+          --health-cmd "pg_isready -U tpvision -d tpvision"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+    env:
+      # Valores de prueba, no secretos: la base vive solo durante el job.
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: tpvision
+      POSTGRES_USER: tpvision
+      POSTGRES_PASSWORD: solo-para-ci
+    steps:
+      - uses: actions/checkout@v7
+      # La misma serie de uv que los Dockerfiles. Python sale de backend/.python-version.
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.11.x"
+          working-directory: backend
+          enable-cache: true
+      # --locked falla si uv.lock no coincide con pyproject.toml.
+      - run: uv sync --locked
+      - run: uv run pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - id: install
+        run: npm ci
+      # Tipos, lint y pruebas corren aunque falle uno de ellos, para ver todos
+      # los problemas en una sola corrida.
+      - name: Tipos
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx tsc -b
+      - name: Lint
+        # oxlint falla solo con errores; las advertencias quedan en el registro.
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - name: Pruebas
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+
+  openspec:
+    runs-on: ubuntu-latest
+    env:
+      OPENSPEC_TELEMETRY: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Misma versión que la del entorno local: al actualizar el CLI, cambiarla aquí también.
+      - run: npm install -g @fission-ai/openspec@2.3.0
+      - run: scripts/validate-openspec.sh
+
+  imagenes:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        imagen: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # Los mismos Dockerfile.prod que construye el servidor. Sin push: la
+      # imagen no sale del runner.
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.imagen }}
+          file: ${{ matrix.imagen }}/Dockerfile.prod
+          push: false
+          cache-from: type=gha,scope=${{ matrix.imagen }}
+          cache-to: type=gha,scope=${{ matrix.imagen }},mode=max
