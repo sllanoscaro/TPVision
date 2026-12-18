@@ -60,7 +60,7 @@
 
 ## 5. Documentación
 
-- [ ] 5.1 Agregar al README una sección "Integración continua", junto a "Pruebas":
+- [x] 5.1 Agregar al README una sección "Integración continua", junto a "Pruebas":
   - qué eventos la disparan, incluido que no corre en push a `feature/*`, por decisión del usuario;
   - los cinco chequeos y qué hace cada uno;
   - dónde ver el resultado en GitHub;
@@ -69,7 +69,7 @@
   - que el botón manual aparece cuando el workflow llega a `main`.
 
   Verificar ejecutando en local cada comando tal como está escrito
-- [ ] 5.2 En "Ramas y entornos" del README:
+- [x] 5.2 En "Ramas y entornos" del README:
   - recordar correr los chequeos locales antes del merge a `develop`;
   - agregar la nota opcional sobre la protección de ramas, con los cinco chequeos que convendría exigir.
 
