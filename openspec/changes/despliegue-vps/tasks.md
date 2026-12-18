@@ -61,7 +61,7 @@
 
 - [ ] 5.1 Crear `/opt/tpvision/.env` a partir de `.env.prod.example`, con permisos `600`:
   - generar en el servidor la clave de Django y la de PostgreSQL;
-  - escribir las credenciales de Google desde Drive sin mostrarlas en el chat ni en logs;
+  - copiar del `.env` local las credenciales de Google y `GOOGLE_MAPS_API_KEY_PRODUCTION`, esta última como `GOOGLE_MAPS_API_KEY`, sin mostrarlas en el chat ni en logs;
   - `PUBLIC_HOST=tpvision.duckdns.org` y `ALLOWED_EMAILS` con los correos actuales.
 
   Verificar con `stat -c %a .env` (debe dar `600`) y que `docker compose -f compose.prod.yaml config` no reporta variables faltantes
@@ -77,7 +77,7 @@
   - la pantalla de ingreso carga sin errores de consola;
   - recargar una ruta interna, como `/pedidos`, lleva a la pantalla de ingreso y no a un 404;
   - `/api/me/` sin sesión responde 401 o 403.
-- [ ] 5.6 Verificar que la base de producción parte vacía: sin productos, clientes, pedidos ni movimientos, con `manage.py shell` en el contenedor y en la interfaz tras iniciar sesión
+- [ ] 5.6 Verificar que la base de producción parte vacía: sin productos, clientes, pedidos ni movimientos, con `manage.py shell` en el contenedor y en la interfaz tras iniciar sesión. Luego crear un cliente de prueba con dirección, comprobar que queda ubicado en el mapa y borrarlo
 - [ ] 5.7 Documentar en el README, sección "Producción":
   - la arquitectura;
   - la preparación del servidor;
@@ -133,7 +133,7 @@
 
 - [ ] 8.1 Reiniciar la VM (`sudo reboot`). Verificar que, sin intervención, la aplicación vuelve a responder por HTTPS, los tres servicios quedan `healthy`, el swap está activo y el timer de respaldos sigue programado
 - [ ] 8.2 Matar desde el host el proceso principal del contenedor `backend` (`kill -9` del PID de `docker inspect`). Verificar que el contenedor se vuelve a levantar solo y queda `healthy`
-- [ ] 8.3 El usuario restringe la key de Google Maps a la IP `34.176.208.88`. Verificar en producción que crear un cliente de prueba con dirección lo ubica en el mapa, y luego borrar ese cliente
+- [x] 8.3 El usuario crea una key de Google Maps solo para producción, restringida a Geocoding API, Routes API y la IP `34.176.208.88`, y la deja en el `.env` local como `GOOGLE_MAPS_API_KEY_PRODUCTION`. Verificar que desde el servidor responden Geocoding (`OK`) y Routes (`ROUTE_EXISTS`), y que desde otra IP Google la rechaza con `REQUEST_DENIED`. La ubicación de un cliente en la interfaz de producción se prueba en la tarea 5.6
 - [ ] 8.4 Verificar que el entorno local sigue funcionando con `docker compose exec backend uv run pytest` y `docker compose exec frontend npm test`, y que `openspec validate despliegue-vps --strict` pasa
 
 ## Workflow follow-up

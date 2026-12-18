@@ -142,7 +142,7 @@ El modo de desarrollo no cambia: los valores por defecto y `REMOTE_HOST` funcion
   - `GOOGLE_MAPS_API_KEY`;
   - `ALLOWED_EMAILS`.
 - La clave de Django y la de PostgreSQL se generan en el servidor.
-- Las credenciales de Google se obtienen desde Drive y se escriben directo en el `.env` del servidor, sin pasar por el chat.
+- Las credenciales de Google se toman del `.env` local y se escriben directo en el `.env` del servidor, sin pasar por el chat. La key de Maps de producción está en el `.env` local como `GOOGLE_MAPS_API_KEY_PRODUCTION` y en el servidor queda como `GOOGLE_MAPS_API_KEY`.
 
 ### 7. Respaldos con un timer de systemd en el host
 
@@ -193,7 +193,7 @@ Volver atrás también es `publish.sh <commit-anterior>`. Si la versión fallida
 - **Google OAuth:**
   - agregar la URI de redirección `https://tpvision.duckdns.org/accounts/google/login/callback/` y el origen `https://tpvision.duckdns.org`;
   - las de localhost y Tailscale se mantienen para desarrollo.
-- **Google Maps:** restringir la key a la IP `34.176.208.88`, además de las APIs. Solo la usa el backend. La key de desarrollo queda aparte o se permite también la IP del PC; se decide al configurarla.
+- **Google Maps:** producción usa una key propia, restringida a Geocoding API, Routes API y la IP `34.176.208.88`. Solo la usa el backend. La key de desarrollo sigue aparte y sin cambios, para no romper la ubicación de direcciones ni las rutas en el entorno local.
 
 ## Risks / Trade-offs
 

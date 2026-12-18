@@ -7,10 +7,9 @@ context: |
   Verificación del frontend: usar el MCP local de Playwright para comprobar en
   el navegador el comportamiento de la interfaz luego de una implementación.
 
-  Google Drive (MCP): fuente de archivos relevantes para el proyecto, incluidos
-  secretos (API keys, credenciales) compartidos por el usuario. Los secretos se
-  obtienen desde Drive y se escriben solo en archivos ignorados por git (por
-  ejemplo .env); nunca se muestran en el chat, en logs, en commits ni en los
+  Secretos (API keys, credenciales): el usuario los deja en el .env local, que
+  git ignora. Se copian solo a archivos ignorados por git (por ejemplo, el .env
+  del servidor); nunca se muestran en el chat, en logs, en commits ni en los
   artefactos de OpenSpec, donde se referencian solo por nombre de variable.
 
   Handoff entre sesiones: cuando el usuario lo pida (normalmente antes de
@@ -48,9 +47,9 @@ operations:
         navegador con el MCP de Playwright (flujos principales, errores de
         consola) antes de marcar la tarea como completa.
       - >-
-        Si una tarea requiere secretos, obtenerlos desde Google Drive y
-        escribirlos solo en archivos ignorados por git (.env); nunca mostrarlos
-        en el chat ni incluirlos en código, commits o artefactos.
+        Si una tarea requiere secretos, tomarlos del .env local y escribirlos
+        solo en archivos ignorados por git; nunca mostrarlos en el chat ni
+        incluirlos en código, commits o artefactos.
   archive:
     guidance:
       - Escribir en español.
