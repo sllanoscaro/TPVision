@@ -90,7 +90,7 @@
 
 ## 6. Respaldos y restauración
 
-- [ ] 6.1 Crear `deploy/backup.sh`:
+- [x] 6.1 Crear `deploy/backup.sh`:
   - `pg_dump -Fc` hacia un temporal en `/var/backups/tpvision/`, que se renombra a `tpvision-AAAA-MM-DD_HHMM.dump` solo si termina bien;
   - después borra los `.dump` de más de 14 días;
   - sale con error sin borrar nada si `pg_dump` falla.
@@ -99,7 +99,7 @@
   - una ejecución crea el archivo;
   - un `.dump` con fecha de 15 días (`touch -d`) se borra y uno de 13 días se conserva;
   - con `db` detenido, el script sale con error y no borra los respaldos existentes.
-- [ ] 6.2 Crear `deploy/systemd/tpvision-backup.service` y `tpvision-backup.timer`, con `OnCalendar=*-*-* 04:00:00 America/Santiago` y `Persistent=true`, e instalarlos en el servidor. Verificar con `systemctl list-timers`, que debe mostrar la próxima ejecución a las 04:00 de Chile, y con `systemctl start tpvision-backup.service`, que debe crear un respaldo y registrarlo en `journalctl -u tpvision-backup`
+- [x] 6.2 Crear `deploy/systemd/tpvision-backup.service` y `tpvision-backup.timer`, con `OnCalendar=*-*-* 04:00:00 America/Santiago` y `Persistent=true`, e instalarlos en el servidor. Verificar con `systemctl list-timers`, que debe mostrar la próxima ejecución a las 04:00 de Chile, y con `systemctl start tpvision-backup.service`, que debe crear un respaldo y registrarlo en `journalctl -u tpvision-backup`
 - [ ] 6.3 Crear `deploy/restore.sh <archivo>`:
   1. pide confirmación;
   2. detiene `backend` y `web`;
