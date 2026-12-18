@@ -2,12 +2,17 @@
 
 ## 1. Preparación
 
-- [ ] 1.1 Trabajar en la rama `feature/integracion-continua`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
+- [x] 1.1 Trabajar en la rama `feature/integracion-continua`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
 
 ## 2. Prueba inestable del frontend
 
-- [ ] 2.1 En `frontend/src/pages/routes/DraftRoute.test.tsx`, prueba "iniciar el reparto pide confirmación y pasa la ruta a En curso": esperar el título `En curso` con `waitFor` o `findByRole`, igual que el foco en "Avance del reparto". Verificar con la suite completa del frontend 10 veces seguidas sin fallas, en un contenedor desechable con la imagen `tpvision-frontend` para no cargar la app en uso
-- [ ] 2.2 Quitar la sección "Prueba inestable conocida" del README. Verificar que no queden referencias a ella con `grep -n "inestable" README.md`
+- [x] 2.1 En `frontend/src/pages/routes/DraftRoute.test.tsx`, prueba "iniciar el reparto pide confirmación y pasa la ruta a En curso", esperar el título `En curso` con `waitFor`. Corregir también el foco al iniciar el reparto, como se explica en la decisión 8 del diseño:
+  - `ActiveRoute` lleva el foco a su avance al montarse cuando recibe `focusProgress`;
+  - `RouteDetailPage` se lo pasa cuando la ruta acaba de dejar Borrador;
+  - se quita el `requestAnimationFrame` de `DraftRoute`.
+
+  Verificar con `tsc -b`, oxlint sin errores y la suite completa del frontend 20 veces seguidas sin fallas, en un contenedor desechable con la imagen `tpvision-frontend` para no cargar la app en uso
+- [x] 2.2 Quitar la sección "Prueba inestable conocida" del README. Verificar que no queden referencias a ella con `grep -n "inestable" README.md`
 
 ## 3. Validación de OpenSpec
 

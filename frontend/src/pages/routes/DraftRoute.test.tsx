@@ -280,7 +280,8 @@ describe('ruta en Borrador', () => {
 
     expect(await screen.findByText('Comenzó el reparto: 2 pedidos pasaron a En reparto.')).toBeInTheDocument()
     expect(writes(backend)).toEqual([{ method: 'POST', url: `${ROUTE}start/`, body: undefined }])
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('En curso')
+    // El título se actualiza después del aviso: esperarlo evita una carrera con la máquina cargada.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('En curso'))
     expect(screen.queryByRole('button', { name: /Subir|Bajar|Quitar/ })).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Avance del reparto' })).toHaveFocus())
   })

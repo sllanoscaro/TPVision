@@ -40,6 +40,8 @@ function RouteDetail({ date }: { date: string }) {
   const incoming = (location.state as { flash?: string } | null)?.flash
   const [message, setMessage] = useState(incoming ?? '')
   const [problem, setProblem] = useState('')
+  // La ruta pasó de Borrador a En curso en esta pantalla: la vista nueva recibe el foco.
+  const [started, setStarted] = useState(false)
   useEffect(() => {
     // Se quita del historial para que no reaparezca al volver atrás.
     if (incoming) navigate(location.pathname, { replace: true, state: null })
@@ -86,11 +88,14 @@ function RouteDetail({ date }: { date: string }) {
 
       <LoadState resource={data}>
         {([route, vehicles]) => {
-          const update = (next: RouteDetail) => data.setData([next, vehicles])
+          const update = (next: RouteDetail) => {
+            if (route.status === 'DRAFT' && next.status !== 'DRAFT') setStarted(true)
+            data.setData([next, vehicles])
+          }
           return route.status === 'DRAFT' ? (
             <DraftRoute route={route} vehicles={vehicles} onChange={update} onReload={data.reload} {...feedback} />
           ) : (
-            <ActiveRoute route={route} onChange={update} {...feedback} />
+            <ActiveRoute route={route} onChange={update} focusProgress={started} {...feedback} />
           )
         }}
       </LoadState>

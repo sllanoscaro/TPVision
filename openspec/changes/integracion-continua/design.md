@@ -124,9 +124,19 @@ Cada acción se fija en su versión mayor más reciente, confirmada con los rele
 
 Se usan tags de versión mayor en vez de SHA. Con permisos de solo lectura y sin secretos, el riesgo de una acción comprometida es bajo, y los tags se mantienen solos con las correcciones menores.
 
-### 8. Prueba inestable de `DraftRoute.test.tsx`
+### 8. Prueba inestable de `DraftRoute.test.tsx` y foco al iniciar el reparto
 
-En "iniciar el reparto pide confirmación y pasa la ruta a En curso", la comprobación del título `En curso` pasa a esperar con `await waitFor(...)` o `findByRole`, igual que la del foco. Se quita la sección "Prueba inestable conocida" del README. Para confirmar el arreglo, la suite completa se corre 10 veces seguidas en local sin fallas.
+En "iniciar el reparto pide confirmación y pasa la ruta a En curso", la comprobación del título `En curso` pasa a esperar con `await waitFor(...)`, igual que la del foco.
+
+Eso no bastó: con la espera, la prueba siguió fallando 1 de cada 10 veces, ahora en el foco. La causa está en la app. `DraftRoute` movía el foco a "Avance del reparto" con un único `requestAnimationFrame`, y si React todavía no había montado `ActiveRoute` en ese cuadro, el título no existía y el foco quedaba en `<body>`. Le pasaría igual a alguien con teclado o lector de pantalla en un equipo lento, y contradice el requisito de foco coherente de `app-shell`.
+
+Corrección, aprobada por el usuario el 2026-12-17:
+
+- `RouteDetailPage` recuerda que la ruta pasó de Borrador a En curso en esa pantalla y se lo pasa a `ActiveRoute` como `focusProgress`;
+- `ActiveRoute` mueve el foco a su avance al montarse, con el mismo efecto que ya usa para los demás focos;
+- se quita el `requestAnimationFrame` de `DraftRoute`.
+
+Si se abre directo una ruta En curso, el foco no se mueve, como antes. Se quita la sección "Prueba inestable conocida" del README. Para confirmar el arreglo, la suite completa se corre 20 veces seguidas en local sin fallas.
 
 ### 9. Documentación
 
@@ -138,7 +148,7 @@ En el README:
 ## Risks / Trade-offs
 
 - **[Una prueba depende sin saberlo del entorno local, como zona horaria, idioma o una variable de `.env`]** → El runner parte limpio, así que lo va a revelar. Se corrige la prueba, o se fija el valor en el workflow si es configuración legítima. Nunca se agrega un secreto.
-- **[Pruebas inestables en un runner más lento]** → Se corrige la conocida (decisión 8). Si aparece otra, se corrige la espera en la prueba; no se agregan reintentos automáticos, que esconderían el problema.
+- **[Pruebas inestables en un runner más lento]** → Se corrige la conocida (decisión 8). Si aparece otra, se busca la causa, que puede estar en la app como en este caso; no se agregan reintentos automáticos, que esconderían el problema.
 - **[El CLI de OpenSpec fijado queda atrás de la versión local]** → El README dice qué versión usa la CI. Al actualizar el CLI local, se actualiza también el workflow.
 - **[`postgres:19` o la serie 0.11 de uv cambian de comportamiento en una versión menor]** → Es la misma imagen y la misma serie que usan desarrollo y producción, así que un cambio así afectaría a los tres entornos por igual.
 - **[La caché `gha` llega al límite de 10 GB del repositorio]** → GitHub expulsa primero lo más antiguo, y con dos imágenes chicas es poco probable llegar.

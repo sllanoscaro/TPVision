@@ -18,7 +18,8 @@ Ahora conviene, porque `main` ya es producción y los tres changes de WhatsApp q
   - Hoy `--all --strict` falla en los changes que todavía solo tienen `proposal.md`, como los tres de WhatsApp. El diseño decide cómo validar los changes en curso sin bloquear propuestas a medio planificar.
 - **Imágenes de producción:** se construyen `backend/Dockerfile.prod` y `frontend/Dockerfile.prod`, sin publicarlas en ningún registro. Así se detectan antes del release los errores que hoy solo aparecen en el servidor.
 - **Sin CD:** el flujo no se conecta al servidor, no usa secretos de producción y no publica nada. La publicación sigue siendo manual con `deploy/publish.sh`.
-- **Prueba inestable conocida:** se corrige la de `frontend/src/pages/routes/DraftRoute.test.tsx` que documenta el README, esperando el título con `waitFor`. En un runner compartido, más lento que el PC, fallaría más seguido.
+- **Prueba inestable conocida:** se corrige la de `frontend/src/pages/routes/DraftRoute.test.tsx` que documenta el README. En un runner compartido, más lento que el PC, fallaría más seguido.
+  - Al implementar se vio que la causa es un bug real de accesibilidad: al iniciar el reparto, el foco puede perderse si la vista En curso tarda en montarse. Se corrige en la app; el usuario lo aprobó el 2026-12-17.
 - **Documentación:** el README explica qué verifica la CI, cómo ver el resultado y cómo correr lo mismo en local.
 
 Fuera de alcance:
@@ -40,8 +41,8 @@ Ninguna.
 
 ## Impact
 
-- **Archivos nuevos:** un workflow en `.github/workflows/`.
-- **Pruebas:** un ajuste en `DraftRoute.test.tsx`. No cambia código de la aplicación.
+- **Archivos nuevos:** un workflow en `.github/workflows/` y el script `scripts/validate-openspec.sh`.
+- **Frontend:** la corrección del foco al iniciar el reparto (`DraftRoute.tsx`, `ActiveRoute.tsx` y `RouteDetailPage.tsx`) y un ajuste en `DraftRoute.test.tsx`. No cambia otro código de la aplicación.
 - **Pruebas sin servicios externos:** la suite no debe llamar a Google Maps, a Google OAuth ni a Meta. Si alguna prueba depende de una variable de entorno o de un secreto, se corrige o se le da un valor falso en el workflow; nunca se cargan secretos reales en GitHub.
 - **Dependencias:** ninguna en la aplicación. El workflow usa acciones oficiales de GitHub y de las herramientas que ya usa el proyecto (uv, Node, Docker), y el CLI de OpenSpec instalado por npm. Las versiones se fijan en el diseño, consultando Context7.
 - **Costo:** el repositorio es público, así que los minutos de GitHub Actions no tienen costo.
