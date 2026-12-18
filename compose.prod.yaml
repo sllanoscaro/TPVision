@@ -72,7 +72,9 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # La carpeta, no el archivo: un archivo montado fija su inode y no ve
+      # el Caddyfile nuevo que deja `git checkout` (ver deploy/publish.sh).
+      - ./deploy/caddy:/etc/caddy:ro
       # Certificados y cuenta ACME: deben sobrevivir a las reconstrucciones.
       - caddy-data:/data
       - caddy-config:/config

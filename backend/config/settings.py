@@ -56,7 +56,7 @@ if DEBUG:
         CSRF_TRUSTED_ORIGINS.append(f"https://{REMOTE_HOST}")
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 else:
-    # Producción detrás de Caddy (ver deploy/Caddyfile). El backend no publica
+    # Producción detrás de Caddy (ver deploy/caddy/Caddyfile). El backend no publica
     # puertos: solo Caddy le habla, desde la red interna de Docker, así que el
     # X-Forwarded-Proto que envía es confiable.
     PUBLIC_HOST = os.environ["PUBLIC_HOST"].strip()

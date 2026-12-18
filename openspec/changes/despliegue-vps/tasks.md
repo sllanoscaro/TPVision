@@ -32,14 +32,14 @@
 
   Verificar con `docker build -f backend/Dockerfile.prod backend` y con `docker run --rm <imagen> id -u` distinto de 0
 - [x] 3.2 Crear `frontend/Dockerfile.prod`: una etapa `node:24-slim` con `npm ci` y `npm run build`, y una etapa `caddy:2` con `dist/` en `/srv`. Agregar un `.dockerignore` que deje fuera `node_modules`, `dist` y `coverage`. Verificar con `docker build -f frontend/Dockerfile.prod frontend` y que `/srv/index.html` y `/srv/assets/` existen en la imagen
-- [x] 3.3 Crear `deploy/Caddyfile` según el diseño:
+- [x] 3.3 Crear `deploy/caddy/Caddyfile` según el diseño:
   - el sitio `{$PUBLIC_HOST}`;
   - `encode`;
   - el matcher `@backend` para `/api/*`, `/_allauth/*` y `/accounts/*`;
   - el sitio estático con `try_files {path} /index.html`;
   - encabezados de seguridad, HSTS de un año y caché de `/assets/*` e `index.html`.
 
-  Verificar con `docker run --rm -v ./deploy/Caddyfile:/etc/caddy/Caddyfile -e PUBLIC_HOST=example.com caddy:2 caddy validate --config /etc/caddy/Caddyfile`
+  Verificar con `docker run --rm -v ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile -e PUBLIC_HOST=example.com caddy:2 caddy validate --config /etc/caddy/Caddyfile`
 - [x] 3.4 Crear `compose.prod.yaml`:
   - `name: tpvision-prod` y los servicios `web`, `backend` y `db`;
   - solo `web` publica 80 y 443 (TCP);

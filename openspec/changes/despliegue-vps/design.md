@@ -60,7 +60,7 @@ Un archivo aparte en la raíz, con `name: tpvision-prod`, que se usa con `docker
 
 Caddy obtiene el certificado de Let's Encrypt validando por HTTP en el puerto 80. Lo renueva solo, unos 30 días antes de vencer, y redirige HTTP a HTTPS sin configuración extra. El certificado y la cuenta ACME viven en el volumen `caddy-data`, que sobrevive a las reconstrucciones. Esto evita pedir certificados de nuevo y chocar con los límites de Let's Encrypt.
 
-El `Caddyfile` va en `deploy/Caddyfile` y se monta en el contenedor:
+El `Caddyfile` va en `deploy/caddy/Caddyfile`, y se monta la carpeta, no el archivo: un archivo montado fija su inode y no vería la versión nueva que deja `git checkout`.
 
 ```
 {$PUBLIC_HOST} {
@@ -174,7 +174,7 @@ Por defecto publica `origin/develop`. Hace esto:
 2. ejecuta `deploy/backup.sh`; si falla, aborta;
 3. `git fetch` y `git checkout --detach <ref>`;
 4. `docker compose -f compose.prod.yaml up -d --build`;
-5. espera a que los tres servicios estén `healthy`, con un plazo, y recarga Caddy, porque el Caddyfile montado no provoca que se recree `web`;
+5. espera a que los tres servicios estén `healthy`, con un plazo, y recarga Caddy, porque un cambio en la carpeta montada `deploy/caddy/` no provoca que se recree `web`;
 6. si alguno no queda sano, lo informa con sus últimos logs y muestra el comando para volver al commit anotado.
 
 Volver atrás también es `publish.sh <commit-anterior>`. Si la versión fallida aplicó una migración que no se puede revertir, se restaura el respaldo del paso 2. El README lo explica.
