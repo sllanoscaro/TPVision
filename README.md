@@ -465,7 +465,9 @@ rm /tmp/historial.csv
 | `main` | Producción: solo recibe releases desde `develop` y `hotfix/*`, siempre con merge `--no-ff` | https://tpvision.duckdns.org |
 | `hotfix/<tema>` | Arreglo urgente de producción. Sale de `main` y vuelve a `main` y a `develop` | Local, luego producción |
 
-- El release (`develop` → `main`) lo decide el administrador del proyecto. Después se publica a mano en el servidor con `deploy/publish.sh`.
+- Antes del merge de una feature a `develop`, corre en local los chequeos de la CI (ver "Integración continua"): la CI no corre en `feature/*` y recién verifica el push a `develop`.
+- El release (`develop` → `main`) lo decide el administrador del proyecto. Conviene hacerlo con la CI de `develop` en verde. Después se publica a mano en el servidor con `deploy/publish.sh`.
+- **Protección de ramas (opcional):** en GitHub, **Settings** → **Rules** → **Rulesets**, se puede exigir que pasen los chequeos `backend`, `frontend`, `openspec`, `imagenes (backend)` e `imagenes (frontend)` antes de actualizar `develop` y `main`. Ojo: con la regla activa, GitHub rechaza un push directo cuyo commit no tenga ya los chequeos en verde, como un merge local recién hecho. Habría que integrar por pull request o darse permiso de saltar la regla, lo que cambia el flujo actual.
 - Las ramas integradas se borran en local. Las remotas, a mano desde GitHub.
 - **WhatsApp (Meta):** en local, un emisor falso y webhooks simulados firmados (`X-Hub-Signature-256`) cubren la lógica sin llamar a Meta. Para probar de punta a punta en local se usa el número de prueba de Meta, con su webhook apuntando a `localhost` publicado con Tailscale Funnel mediante un override de webhook por número. El chip real solo se usa en producción, con una prueba de humo después de cada release.
 
@@ -480,18 +482,37 @@ docker compose exec backend uv run pytest
 # Frontend: Vitest + Testing Library
 docker compose exec frontend npm test
 
-# Verificar los artefactos de OpenSpec: todo (specs y changes activos), o un change en curso
-openspec validate --all --strict
+# Verificar los artefactos de OpenSpec: specs y changes que ya tienen specs (como la CI), o un change en curso
+scripts/validate-openspec.sh
 openspec validate <nombre-del-change> --strict
 ```
 
 El frontend también puede probarse y compilarse fuera de Docker, desde `frontend/`, con `npm install`, `npm test` y `npm run build`.
 
-### Prueba inestable conocida
+## Integración continua
 
-La prueba "iniciar el reparto pide confirmación y pasa la ruta a En curso" (`frontend/src/pages/routes/DraftRoute.test.tsx`) puede fallar de vez en cuando al correr la suite completa: se observó 1 falla en 10 corridas. Sola, siempre pasa, y no se pudo reproducir ni con 8 ejecuciones simultáneas del archivo. No depende de Google ni de otro servicio externo: usa un backend simulado.
+GitHub Actions verifica el proyecto con el workflow `.github/workflows/ci.yml`. Solo verifica: no usa secretos, no se conecta al servidor y no publica nada. La publicación en producción sigue siendo manual (ver "Publicar una versión").
 
-La causa probable es una condición de carrera. Con la máquina cargada, la prueba comprueba el título "En curso" justo después del aviso "Comenzó el reparto…", sin esperar, y el foco en "Avance del reparto" se mueve en el siguiente cuadro (`requestAnimationFrame`), con la espera de un segundo de Testing Library. Si falla, vuelve a correr la suite. Si se repite a menudo, la corrección es esperar el título con `waitFor` en la prueba.
+**Cuándo corre:**
+
+- en cada pull request hacia `develop` o `main`;
+- en cada push a `develop` o `main`;
+- a mano, desde la pestaña **Actions** de GitHub (**CI** → **Run workflow**). GitHub muestra ese botón solo cuando el workflow ya está en `main`, la rama por defecto.
+
+No corre en push a `feature/*`: las features se integran con un merge local, así que antes del merge a `develop` hay que correr en local los chequeos de abajo (ver "Ramas y entornos").
+
+**Chequeos:** cada uno aparece por separado en el commit o el pull request, y basta que falle uno para que la CI quede fallida.
+
+| Chequeo | Qué hace | Equivalente local |
+| :------ | :------- | :---------------- |
+| `backend` | `uv sync --locked`, que falla si `uv.lock` no coincide con `pyproject.toml`, y pytest contra PostgreSQL 19 | `docker compose exec backend uv lock --check` y `docker compose exec backend uv run pytest` |
+| `frontend` | Tipos (`tsc -b`, incluidas las pruebas), lint con oxlint y Vitest. El lint falla solo con errores; las advertencias quedan en el registro | `docker compose exec frontend npx tsc -b`, `docker compose exec frontend npm run lint` y `docker compose exec frontend npm test` |
+| `openspec` | `scripts/validate-openspec.sh` con el CLI `@fission-ai/openspec@2.3.0`: todas las specs vigentes y los changes en curso que ya tienen specs, en modo estricto. Los changes con solo la propuesta se omiten | `scripts/validate-openspec.sh` |
+| `imagenes (backend)` e `imagenes (frontend)` | Construye `backend/Dockerfile.prod` y `frontend/Dockerfile.prod`, sin publicarlas | `docker build -f backend/Dockerfile.prod backend` y `docker build -f frontend/Dockerfile.prod frontend`; las imágenes sin nombre que quedan se borran con `docker image prune` |
+
+**El resultado** se ve en el pull request, en el ícono junto a cada commit en GitHub o en la pestaña **Actions**. Con el CLI de GitHub: `gh run list` y `gh run view <id> --log-failed`.
+
+Si actualizas el CLI de OpenSpec en tu equipo, cambia también la versión en `ci.yml`, para que la CI valide igual que en local.
 
 ## Estructura
 

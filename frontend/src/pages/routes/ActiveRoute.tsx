@@ -17,6 +17,8 @@ import { RouteMapsLinks } from './routeText'
 type Props = Feedback & {
   route: RouteDetail
   onChange: (route: RouteDetail) => void
+  /** La ruta se acaba de iniciar en esta pantalla: el foco va a "Avance del reparto" al montarse. */
+  focusProgress?: boolean
 }
 
 const isDone = (stop: RouteStop) => stop.state === 'DELIVERED' || stop.state === 'NOT_DELIVERED'
@@ -25,11 +27,12 @@ const isDone = (stop: RouteStop) => stop.state === 'DELIVERED' || stop.state ===
  * Ruta En curso (marcar cada parada) o Terminada (resumen). La siguiente
  * parada pendiente va primero y destacada; las completadas se agrupan al final.
  */
-export function ActiveRoute({ route, onChange, announce, fail }: Props) {
+export function ActiveRoute({ route, onChange, announce, fail, focusProgress = false }: Props) {
   const canRecord = route.allowed_actions.includes('record_outcome')
   const [working, setWorking] = useState<number | null>(null)
   const [missed, setMissed] = useState<RouteStop | null>(null)
-  const focusTarget = useRef<string | null>(null)
+  // El efecto de abajo también corre al montarse, cuando el título del avance ya existe.
+  const focusTarget = useRef<string | null>(focusProgress ? 'route-progress-title' : null)
 
   useEffect(() => {
     if (!focusTarget.current) return
