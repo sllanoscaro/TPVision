@@ -1,0 +1,16 @@
+# Imagen de producción (compose.prod.yaml): compila el frontend y lo deja en
+# Caddy, que lo sirve y hace de proxy HTTPS hacia el backend.
+FROM node:24-slim AS build
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+COPY . .
+# Incluye `tsc -b`: un error de tipos detiene la publicación.
+RUN npm run build
+
+FROM caddy:2
+
+COPY --from=build /app/dist /srv

@@ -1,0 +1,36 @@
+# Proxy de producción (compose.prod.yaml). Caddy saca y renueva solo el
+# certificado de PUBLIC_HOST y redirige HTTP a HTTPS.
+{$PUBLIC_HOST} {
+	encode
+
+	# `defer` aplica los encabezados al final y reemplaza los que vengan del
+	# backend, sin duplicarlos.
+	header {
+		defer
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Rutas del backend. Los changes de WhatsApp agregan /webhooks/* aquí.
+	@backend path /api/* /_allauth/* /accounts/*
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+
+	# Frontend compilado. Las rutas internas (p. ej. /pedidos) caen en
+	# index.html para que las resuelva el enrutador del navegador.
+	handle {
+		root * /srv
+
+		# Vite pone un hash en los nombres de /assets: se pueden cachear sin
+		# límite. Lo demás, como index.html, se revalida en cada visita.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header ?Cache-Control "no-cache"
+
+		try_files {path} /index.html
+		file_server
+	}
+}

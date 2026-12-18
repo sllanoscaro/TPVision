@@ -25,31 +25,31 @@
 
 ## 3. Imágenes y compose de producción
 
-- [ ] 3.1 Crear `backend/Dockerfile.prod`:
+- [x] 3.1 Crear `backend/Dockerfile.prod`:
   - `uv sync --locked --no-dev`, sin montajes y con un usuario sin privilegios;
   - un script de entrada que ejecute `migrate --noinput` y luego `exec gunicorn config.wsgi` con 3 workers, timeout de 60 s y logs a stdout y stderr;
   - un `.dockerignore` para `backend/` que deje fuera `.venv`, `__pycache__` y `data/`.
 
   Verificar con `docker build -f backend/Dockerfile.prod backend` y con `docker run --rm <imagen> id -u` distinto de 0
-- [ ] 3.2 Crear `frontend/Dockerfile.prod`: una etapa `node:24-slim` con `npm ci` y `npm run build`, y una etapa `caddy:2` con `dist/` en `/srv`. Agregar un `.dockerignore` que deje fuera `node_modules`, `dist` y `coverage`. Verificar con `docker build -f frontend/Dockerfile.prod frontend` y que `/srv/index.html` y `/srv/assets/` existen en la imagen
-- [ ] 3.3 Crear `deploy/Caddyfile` según el diseño:
-  - el sitio `{$PUBLIC_HOST}` y el `email` global opcional desde `ACME_EMAIL`;
+- [x] 3.2 Crear `frontend/Dockerfile.prod`: una etapa `node:24-slim` con `npm ci` y `npm run build`, y una etapa `caddy:2` con `dist/` en `/srv`. Agregar un `.dockerignore` que deje fuera `node_modules`, `dist` y `coverage`. Verificar con `docker build -f frontend/Dockerfile.prod frontend` y que `/srv/index.html` y `/srv/assets/` existen en la imagen
+- [x] 3.3 Crear `deploy/Caddyfile` según el diseño:
+  - el sitio `{$PUBLIC_HOST}`;
   - `encode`;
   - el matcher `@backend` para `/api/*`, `/_allauth/*` y `/accounts/*`;
   - el sitio estático con `try_files {path} /index.html`;
   - encabezados de seguridad, HSTS de un año y caché de `/assets/*` e `index.html`.
 
   Verificar con `docker run --rm -v ./deploy/Caddyfile:/etc/caddy/Caddyfile -e PUBLIC_HOST=example.com caddy:2 caddy validate --config /etc/caddy/Caddyfile`
-- [ ] 3.4 Crear `compose.prod.yaml`:
-  - `name: tpvision` y los servicios `web`, `backend` y `db`;
+- [x] 3.4 Crear `compose.prod.yaml`:
+  - `name: tpvision-prod` y los servicios `web`, `backend` y `db`;
   - solo `web` publica 80 y 443 (TCP);
   - `restart: unless-stopped` y healthchecks en los tres; el de `backend` envía `Host: $PUBLIC_HOST`;
   - `DJANGO_DEBUG: "false"` fijo en `environment`;
   - los volúmenes `db-data`, `caddy-data` y `caddy-config`;
   - `depends_on` con `service_healthy`.
 
-  Verificar con `docker compose -f compose.prod.yaml --env-file .env.prod.example config`, que debe terminar sin errores y sin puertos publicados en `backend` ni `db`
-- [ ] 3.5 Verificar que el entorno local no cambió: `compose.yaml` sin diferencias respecto de `develop`, los contenedores de desarrollo siguen respondiendo en `http://localhost:5173` y por Tailscale, y la recarga automática del frontend sigue funcionando. No detener los contenedores de desarrollo durante esta tarea
+  Verificar con `docker compose -f compose.prod.yaml config`, que debe terminar sin errores y sin puertos publicados en `backend` ni `db`, sin mostrar los valores del `.env`
+- [x] 3.5 Verificar que el entorno local no cambió: `compose.yaml` sin diferencias respecto de `develop`, los contenedores de desarrollo siguen respondiendo en `http://localhost:5173` y por Tailscale, y la recarga automática del frontend sigue funcionando. No detener los contenedores de desarrollo durante esta tarea
 
 ## 4. Preparación del servidor
 

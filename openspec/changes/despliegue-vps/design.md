@@ -40,7 +40,7 @@ La motivación está en `proposal.md` y el comportamiento, en `specs/deployment/
 
 ### 1. Un `compose.prod.yaml` independiente
 
-Un archivo aparte en la raíz, con `name: tpvision`, que se usa con `docker compose -f compose.prod.yaml`. Tiene tres servicios:
+Un archivo aparte en la raíz, con `name: tpvision-prod`, que se usa con `docker compose -f compose.prod.yaml`. El nombre es distinto del proyecto de desarrollo (`tpvision`), así que nunca comparten volúmenes, ni siquiera si se levantan en el mismo equipo. Tiene tres servicios:
 
 | Servicio | Imagen | Puertos publicados | Volúmenes |
 |---|---|---|---|
@@ -84,7 +84,7 @@ El `Caddyfile` va en `deploy/Caddyfile` y se monta en el contenedor:
   - `Referrer-Policy: strict-origin-when-cross-origin`;
   - `/assets/*` con caché larga e inmutable, porque Vite pone un hash en los nombres;
   - `index.html` con `no-cache`.
-- Si `ACME_EMAIL` tiene valor, Caddy lo usa en la opción global `email` para los avisos de Let's Encrypt.
+- Sin `email` para ACME: Let's Encrypt dejó de enviar avisos de vencimiento por correo en 2025, y la renovación es automática.
 - Los changes de WhatsApp agregarán `/webhooks/*` al matcher `@backend`.
 
 **Alternativas descartadas:**
@@ -135,7 +135,7 @@ El modo de desarrollo no cambia: los valores por defecto y `REMOTE_HOST` funcion
 - `git clone` por HTTPS del repositorio público, en `/opt/tpvision`, con dueño `sllanoscaro`.
 - El `.env` de producción queda en `/opt/tpvision/.env`, con permisos `600`. Git ya lo ignora (`.env`).
 - En el repositorio se agrega `.env.prod.example`, solo con los nombres de las variables:
-  - `PUBLIC_HOST` y `ACME_EMAIL`;
+  - `PUBLIC_HOST`;
   - `POSTGRES_*`;
   - `DJANGO_SECRET_KEY`;
   - `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`;
