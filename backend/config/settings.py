@@ -23,30 +23,67 @@ def env_list(name: str) -> list[str]:
     return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
 
 
-# Proyecto solo para ejecución local (sin despliegue), por eso DEBUG es el
-# valor por defecto. Con DJANGO_DEBUG=false se exige DJANGO_SECRET_KEY.
+# DEBUG es el valor por defecto para el entorno local. Producción
+# (compose.prod.yaml) fija DJANGO_DEBUG=false y exige las variables de
+# PRODUCTION_REQUIRED.
 DEBUG = env_bool("DJANGO_DEBUG", default=True)
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
-if not SECRET_KEY:
-    if not DEBUG:
-        raise ImproperlyConfigured("Falta la variable DJANGO_SECRET_KEY.")
-    SECRET_KEY = "solo-para-desarrollo-local-no-usar-en-produccion"
+PRODUCTION_REQUIRED = ("DJANGO_SECRET_KEY", "POSTGRES_PASSWORD", "PUBLIC_HOST")
+if not DEBUG:
+    # El mensaje nombra solo las variables que faltan, nunca valores.
+    missing = [name for name in PRODUCTION_REQUIRED if not os.environ.get(name, "").strip()]
+    if missing:
+        raise ImproperlyConfigured(
+            "Faltan variables de entorno de producción: " + ", ".join(missing)
+        )
 
-# El navegador siempre entra por http://localhost:5173 (proxy de Vite), que
-# reenvía el encabezado Host. "backend" permite llamadas entre contenedores.
-ALLOWED_HOSTS = ["localhost", "backend"]
-CSRF_TRUSTED_ORIGINS = ["http://localhost:5173"]
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "") or "solo-para-desarrollo-local-no-usar-en-produccion"
 
-# Acceso remoto opcional por HTTPS (p. ej. `tailscale serve`, ver README).
-# El proxy termina TLS y avisa con X-Forwarded-Proto; así allauth arma la URI
-# de retorno de Google con https. Solo se confía en ese encabezado si hay
-# REMOTE_HOST, porque sin proxy delante cualquiera podría enviarlo.
-REMOTE_HOST = os.environ.get("REMOTE_HOST", "").strip()
-if REMOTE_HOST:
-    ALLOWED_HOSTS.append(REMOTE_HOST)
-    CSRF_TRUSTED_ORIGINS.append(f"https://{REMOTE_HOST}")
+if DEBUG:
+    # El navegador siempre entra por http://localhost:5173 (proxy de Vite),
+    # que reenvía el encabezado Host. "backend" permite llamadas entre
+    # contenedores.
+    ALLOWED_HOSTS = ["localhost", "backend"]
+    CSRF_TRUSTED_ORIGINS = ["http://localhost:5173"]
+
+    # Acceso remoto opcional por HTTPS (p. ej. `tailscale serve`, ver README).
+    # El proxy termina TLS y avisa con X-Forwarded-Proto; así allauth arma la
+    # URI de retorno de Google con https. Solo se confía en ese encabezado si
+    # hay REMOTE_HOST, porque sin proxy delante cualquiera podría enviarlo.
+    REMOTE_HOST = os.environ.get("REMOTE_HOST", "").strip()
+    if REMOTE_HOST:
+        ALLOWED_HOSTS.append(REMOTE_HOST)
+        CSRF_TRUSTED_ORIGINS.append(f"https://{REMOTE_HOST}")
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+else:
+    # Producción detrás de Caddy (ver deploy/caddy/Caddyfile). El backend no publica
+    # puertos: solo Caddy le habla, desde la red interna de Docker, así que el
+    # X-Forwarded-Proto que envía es confiable.
+    PUBLIC_HOST = os.environ["PUBLIC_HOST"].strip()
+    ALLOWED_HOSTS = [PUBLIC_HOST]
+    CSRF_TRUSTED_ORIGINS = [f"https://{PUBLIC_HOST}"]
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+    # Con DEBUG=False, Django solo manda los errores por correo a ADMINS (que no
+    # existe). Así quedan en la salida del contenedor (docker compose logs).
+    # django.request desde ERROR: los 401/403 de quien no tiene sesión (y del
+    # healthcheck) no son errores; los 500 sí quedan.
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "formatters": {
+            "simple": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
+        },
+        "handlers": {
+            "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+        },
+        "loggers": {
+            "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+            "django.security": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        },
+    }
 
 # Sin django.contrib.admin: su ingreso con contraseña sería una puerta
 # alternativa al acceso con Google.
@@ -135,7 +172,8 @@ MAILERS = {
 }
 
 # Sesión en cookie HttpOnly. SameSite=Lax permite volver desde Google con la
-# sesión intacta. Sin HTTPS en la demo local, las cookies no son "Secure".
+# sesión intacta. En local no hay HTTPS, así que las cookies son "Secure" solo
+# en producción (ver arriba).
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # 14 días

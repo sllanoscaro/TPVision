@@ -2,3 +2,5 @@
 __pycache__/
 .pytest_cache/
 *.pyc
+# Historial de ventas del negocio: se carga en el servidor, no va en la imagen.
+data/
