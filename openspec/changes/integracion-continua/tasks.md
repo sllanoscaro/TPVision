@@ -77,8 +77,8 @@
 
 ## 6. Verificación en GitHub
 
-- [ ] 6.1 Con permiso del usuario, hacer push de la rama y abrir un PR temporal de `feature/integracion-continua` hacia `develop`. Verificar con `gh pr checks` que corren y pasan los cinco chequeos. Si el usuario prefiere no abrir el PR, esta verificación pasa a la tarea 6.3
-- [ ] 6.2 En el PR temporal, subir un commit que rompa a propósito una prueba del frontend. Verificar que falla solo el chequeo `frontend` y que el registro muestra qué prueba falló. Revertir con un commit nuevo y verificar que vuelven a pasar los cinco. Cerrar el PR sin merge
+- [x] 6.1 Con permiso del usuario, hacer push de la rama y abrir un PR temporal de `feature/integracion-continua` hacia `develop`. Verificar con `gh pr checks` que corren y pasan los cinco chequeos. Si el usuario prefiere no abrir el PR, esta verificación pasa a la tarea 6.3
+- [x] 6.2 En el PR temporal, subir un commit que rompa a propósito una prueba del frontend. Verificar que falla solo el chequeo `frontend` y que el registro muestra qué prueba falló. Revertir con un commit nuevo y verificar que vuelven a pasar los cinco. Cerrar el PR sin merge
 - [ ] 6.3 Merge `--no-ff` local a `develop` y push, con permiso del usuario. Verificar con `gh run list --branch develop` que la corrida del push termina con éxito
 
 ## Workflow follow-up
