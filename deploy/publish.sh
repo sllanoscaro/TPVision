@@ -48,7 +48,10 @@ main() {
     echo "Nueva versión: $(git log -1 --format='%h %s')"
 
     echo "== 3/3 Reconstruyendo y levantando (plazo: ${wait_timeout}s)"
-    if docker compose -f compose.prod.yaml up -d --build --quiet-pull --wait --wait-timeout "$wait_timeout"; then
+    if docker compose -f compose.prod.yaml up -d --build --quiet-pull --wait --wait-timeout "$wait_timeout" &&
+        # El Caddyfile se monta como archivo: si cambió, `up` no recrea web.
+        # La recarga es sin cortes y no hace nada si no hubo cambios.
+        docker compose -f compose.prod.yaml exec -T web caddy reload --config /etc/caddy/Caddyfile; then
         docker compose -f compose.prod.yaml ps --format '{{.Service}}: {{.Status}}'
         echo "Publicación terminada: $(git log -1 --format='%h %s')"
         return 0

@@ -391,7 +391,8 @@ El script:
 1. se niega a seguir si hay cambios sin commit en `/opt/tpvision`;
 2. hace un respaldo previo y aborta si falla;
 3. trae el código (`git fetch`) y se ubica en el commit pedido (`checkout --detach`);
-4. reconstruye y levanta (`up -d --build --wait`), lo que aplica las migraciones al arrancar el backend, y espera hasta 5 minutos (`WAIT_TIMEOUT`, en segundos) a que los tres servicios queden sanos.
+4. reconstruye y levanta (`up -d --build --wait`), lo que aplica las migraciones al arrancar el backend, y espera hasta 5 minutos (`WAIT_TIMEOUT`, en segundos) a que los tres servicios queden sanos;
+5. recarga Caddy, por si cambió `deploy/Caddyfile`, que se monta como archivo y no provoca que se recree `web`.
 
 Si alguno no queda sano, muestra el estado, los últimos logs de cada servicio y los dos comandos para volver: `deploy/publish.sh <commit anterior>` y, si la versión fallida aplicó migraciones que no se pueden revertir, `deploy/restore.sh <respaldo del paso 2>`.
 

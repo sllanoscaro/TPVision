@@ -174,7 +174,7 @@ Por defecto publica `origin/develop`. Hace esto:
 2. ejecuta `deploy/backup.sh`; si falla, aborta;
 3. `git fetch` y `git checkout --detach <ref>`;
 4. `docker compose -f compose.prod.yaml up -d --build`;
-5. espera a que los tres servicios estén `healthy`, con un plazo;
+5. espera a que los tres servicios estén `healthy`, con un plazo, y recarga Caddy, porque el Caddyfile montado no provoca que se recree `web`;
 6. si alguno no queda sano, lo informa con sus últimos logs y muestra el comando para volver al commit anotado.
 
 Volver atrás también es `publish.sh <commit-anterior>`. Si la versión fallida aplicó una migración que no se puede revertir, se restaura el respaldo del paso 2. El README lo explica.

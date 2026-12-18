@@ -1,5 +1,13 @@
 # Proxy de producción (compose.prod.yaml). Caddy saca y renueva solo el
 # certificado de PUBLIC_HOST y redirige HTTP a HTTPS.
+
+{
+	# El healthcheck consulta la API de administración cada 10 s: fuera del log.
+	log default {
+		exclude admin.api
+	}
+}
+
 {$PUBLIC_HOST} {
 	encode
 
