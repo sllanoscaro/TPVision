@@ -19,7 +19,7 @@ for _ in $(seq 1 24); do
     sleep 5
 done
 
-stamp="$(TZ=America/Santiago date +%Y-%m-%d_%H%M)"
+stamp="$(TZ=America/Santiago date +%Y-%m-%d_%H%M%S)"
 final="$BACKUP_DIR/tpvision-$stamp.dump"
 tmp="$(mktemp "$BACKUP_DIR/.tpvision-$stamp.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT

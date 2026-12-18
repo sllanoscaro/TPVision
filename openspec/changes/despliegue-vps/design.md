@@ -63,11 +63,21 @@ Caddy obtiene el certificado de Let's Encrypt validando por HTTP en el puerto 80
 El `Caddyfile` va en `deploy/caddy/Caddyfile`, y se monta la carpeta, no el archivo: un archivo montado fija su inode y no vería la versión nueva que deja `git checkout`.
 
 ```
+{
+	log default {
+		exclude admin.api
+	}
+}
+
 {$PUBLIC_HOST} {
 	encode
 	@backend path /api/* /_allauth/* /accounts/*
 	handle @backend {
 		reverse_proxy backend:8000
+	}
+	handle /assets/* {
+		root * /srv
+		file_server
 	}
 	handle {
 		root * /srv
@@ -77,12 +87,14 @@ El `Caddyfile` va en `deploy/caddy/Caddyfile`, y se monta la carpeta, no el arch
 }
 ```
 
+- El bloque global saca del log la API de administración de Caddy, que el healthcheck de `web` consulta cada 10 s.
 - `try_files` con `/index.html` hace que recargar una ruta interna, como `/pedidos`, cargue la aplicación y no un 404.
+- `/assets/*` tiene su propio `handle`, sin `try_files`: un archivo inexistente, por ejemplo de una versión anterior, da 404 en vez de `index.html`.
 - Encabezados:
   - HSTS de un año, sin `includeSubDomains`, porque el dominio padre es de DuckDNS;
   - `X-Content-Type-Options: nosniff`;
   - `Referrer-Policy: strict-origin-when-cross-origin`;
-  - `/assets/*` con caché larga e inmutable, porque Vite pone un hash en los nombres;
+  - `/assets/*` con caché larga e inmutable, porque Vite pone un hash en los nombres, y solo si el archivo existe;
   - `index.html` con `no-cache`.
 - Sin `email` para ACME: Let's Encrypt dejó de enviar avisos de vencimiento por correo en 2025, y la renovación es automática.
 - Los changes de WhatsApp agregarán `/webhooks/*` al matcher `@backend`.
@@ -148,7 +160,7 @@ El modo de desarrollo no cambia: los valores por defecto y `REMOTE_HOST` funcion
 
 - **El script** es `deploy/backup.sh`:
   1. ejecuta `docker compose exec -T db pg_dump -Fc` hacia un archivo temporal en `/var/backups/tpvision/`;
-  2. solo si termina bien, lo renombra a `tpvision-AAAA-MM-DD_HHMM.dump`;
+  2. solo si termina bien, lo renombra a `tpvision-AAAA-MM-DD_HHMMSS.dump`;
   3. después borra los `.dump` de más de 14 días.
 - **Si `pg_dump` falla,** el script sale con error antes del borrado. Así nunca se pierden respaldos viejos por un respaldo nuevo fallido, y la falla queda en `journalctl`.
 - **La programación** está en `deploy/systemd/tpvision-backup.service` y `.timer`:

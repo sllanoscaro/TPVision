@@ -401,7 +401,7 @@ Si alguno no queda sano, muestra el estado, los últimos logs de cada servicio y
 ### Respaldos
 
 - **Qué y cuándo:** `deploy/backup.sh` hace un `pg_dump` (formato custom, comprimido) todos los días a las **04:00 de Chile**, con un timer de systemd (`tpvision-backup.timer`). Si el servidor estaba apagado a esa hora, se ejecuta al arrancar. `publish.sh` también respalda antes de cada publicación.
-- **Dónde:** `/var/backups/tpvision/tpvision-AAAA-MM-DD_HHMM.dump`, solo legible por el administrador. Se escriben primero en un temporal y se renombran solo si `pg_dump` terminó bien.
+- **Dónde:** `/var/backups/tpvision/tpvision-AAAA-MM-DD_HHMMSS.dump`, solo legible por el administrador. Se escriben primero en un temporal y se renombran solo si `pg_dump` terminó bien.
 - **Retención:** se borran los de 14 días o más, siempre después de un respaldo exitoso. Si un respaldo falla, no se borra nada y la falla queda en el journal.
 
 Instalación (una vez):
@@ -428,7 +428,7 @@ ls -lh /var/backups/tpvision
 
 ```bash
 cd /opt/tpvision
-deploy/restore.sh /var/backups/tpvision/tpvision-AAAA-MM-DD_HHMM.dump
+deploy/restore.sh /var/backups/tpvision/tpvision-AAAA-MM-DD_HHMMSS.dump
 ```
 
 Pide escribir `RESTAURAR`, detiene `web` y `backend`, restaura en una sola transacción (si falla, la base queda como estaba) y vuelve a levantar los servicios esperando a que queden sanos.

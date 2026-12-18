@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Restaura la base de producción desde un respaldo (ver README, "Respaldos").
-# Uso: deploy/restore.sh /var/backups/tpvision/tpvision-AAAA-MM-DD_HHMM.dump
+# Uso: deploy/restore.sh /var/backups/tpvision/tpvision-AAAA-MM-DD_HHMMSS.dump
 # Reemplaza TODOS los datos actuales. La restauración es una sola transacción:
 # si falla, la base queda como estaba. Al terminar, bien o mal, vuelve a
 # levantar los servicios.
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/tpvision}"
-file="${1:?Uso: deploy/restore.sh /var/backups/tpvision/tpvision-AAAA-MM-DD_HHMM.dump}"
+file="${1:?Uso: deploy/restore.sh /var/backups/tpvision/tpvision-AAAA-MM-DD_HHMMSS.dump}"
 
 compose() { docker compose --project-directory "$APP_DIR" -f "$APP_DIR/compose.prod.yaml" "$@"; }
 

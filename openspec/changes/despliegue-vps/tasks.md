@@ -91,7 +91,7 @@
 ## 6. Respaldos y restauración
 
 - [x] 6.1 Crear `deploy/backup.sh`:
-  - `pg_dump -Fc` hacia un temporal en `/var/backups/tpvision/`, que se renombra a `tpvision-AAAA-MM-DD_HHMM.dump` solo si termina bien;
+  - `pg_dump -Fc` hacia un temporal en `/var/backups/tpvision/`, que se renombra a `tpvision-AAAA-MM-DD_HHMMSS.dump` solo si termina bien;
   - después borra los `.dump` de más de 14 días;
   - sale con error sin borrar nada si `pg_dump` falla.
 
