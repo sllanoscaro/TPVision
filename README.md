@@ -8,7 +8,7 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
 | Backend | Django 6.1 + Django REST Framework, gestionado con UV (Python 3.14) |
 | Autenticación | django-allauth (modo headless) con Google OAuth |
 | Base de datos | PostgreSQL 19 |
-| Entorno | Docker Compose (solo local) |
+| Entorno | Docker Compose: local (`compose.yaml`) y producción con Caddy y Gunicorn (`compose.prod.yaml`) |
 
 ## Qué incluye
 
@@ -274,6 +274,186 @@ API (app `forecast`, requiere sesión):
 | :------------ | :-- |
 | `GET /api/forecast/` | Ventana (`window`), `projection`, `range` (o `null`), `committed` (`bags`, `orders`), `estimate` (`bags`, `method`: `last_year` o `recent`, o `null`), el detalle de cada criterio (`last_year` con `growth_factor`, `recent`: bolsas estimadas, vendidas y período, o `null`) y `stock` (`in_warehouse`, `difference` = proyección − en bodega, `stale`) |
 
+## Producción
+
+La aplicación de producción corre en una instancia de Compute Engine en GCP (e2-medium, Ubuntu 26.04, zona `southamerica-west1-b`, IP estática `34.176.208.88`), en **https://tpvision.duckdns.org**. El dominio es un subdominio gratuito de [DuckDNS](https://www.duckdns.org/) que apunta a esa IP; como la IP es estática, no necesita el actualizador de DuckDNS.
+
+### Arquitectura
+
+`compose.prod.yaml` (proyecto `tpvision-prod`, separado del de desarrollo) levanta tres servicios:
+
+| Servicio | Qué hace | Puertos publicados |
+| :------- | :------- | :----------------- |
+| `web` | Caddy: saca y renueva solo el certificado de Let's Encrypt, redirige HTTP a HTTPS, sirve el frontend compilado y reenvía `/api`, `/_allauth` y `/accounts` al backend (`deploy/Caddyfile`) | 80 y 443 |
+| `backend` | Django con Gunicorn (`backend/Dockerfile.prod`). Aplica las migraciones al arrancar | ninguno |
+| `db` | PostgreSQL 19, con los datos en el volumen `tpvision-prod_db-data` | ninguno |
+
+- Los tres se reinician solos (`restart: unless-stopped`) y tienen healthcheck. El servicio `docker` arranca con el servidor, así que todo vuelve tras un reinicio.
+- `DJANGO_DEBUG` queda fijo en `false` en `compose.prod.yaml`. En ese modo, Django exige `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD` y `PUBLIC_HOST` (si falta alguna, no arranca y el log dice cuál), acepta solo `PUBLIC_HOST`, emite cookies `Secure` y registra los errores 500 en `docker compose logs`.
+- El firewall de GCP deja pasar solo 22, 80 y 443. La base de datos y Gunicorn no son alcanzables desde internet.
+- El código vive en `/opt/tpvision` (clon del repositorio por HTTPS) y los secretos en `/opt/tpvision/.env` (permisos `600`, fuera de git).
+
+### Preparación del servidor (una vez)
+
+Por SSH, con el usuario administrador de la VM:
+
+```bash
+# Swap de 2 GB (para compilar el frontend y absorber picos)
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo "/swapfile none swap sw 0 0" | sudo tee -a /etc/fstab
+
+# Docker Engine y Compose desde el repositorio oficial de Docker, y git
+sudo apt-get update && sudo apt-get install -y ca-certificates curl git
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources <<FIN
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+FIN
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+# Logs de contenedores limitados a 3 archivos de 10 MB
+echo '{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }' | sudo tee /etc/docker/daemon.json
+sudo systemctl enable --now docker && sudo systemctl restart docker
+sudo usermod -aG docker "$USER"     # cerrar y abrir la sesión SSH para que tome el grupo
+
+# Código
+sudo install -d -o "$USER" -g "$USER" /opt/tpvision
+git clone https://github.com/sllanoscaro/TPVision.git /opt/tpvision
+```
+
+### El `.env` de producción
+
+```bash
+cd /opt/tpvision
+cp .env.prod.example .env && chmod 600 .env
+```
+
+Completarlo según los comentarios de `.env.prod.example`:
+
+- `POSTGRES_PASSWORD` y `DJANGO_SECRET_KEY`: claves nuevas, generadas en el servidor y distintas de las locales, por ejemplo con `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`.
+- `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`: las del cliente OAuth de siempre.
+- `GOOGLE_MAPS_API_KEY`: la key **de producción** (ver abajo), no la de desarrollo.
+- `ALLOWED_EMAILS`: los correos con acceso.
+
+Editarlo con `nano .env`, para que los secretos no queden en el historial de la terminal.
+
+### Google OAuth y Maps en producción
+
+- **OAuth:** en el mismo cliente web de [Credenciales de Google](#credenciales-de-google), agregar el origen `https://tpvision.duckdns.org` y la URI de redireccionamiento `https://tpvision.duckdns.org/accounts/google/login/callback/` (con la barra final). Las de `localhost` y Tailscale se mantienen para desarrollar. Cada correo de `ALLOWED_EMAILS` debe estar también entre los usuarios de prueba.
+- **Maps:** producción usa una key propia, restringida a **Geocoding API** y **Routes API** y, en *Application restrictions*, a la IP `34.176.208.88`. La key de desarrollo queda aparte y sin restricción por IP, para no romper el entorno local. Las cuotas y el presupuesto del proyecto cubren a ambas.
+
+### Primer despliegue
+
+```bash
+cd /opt/tpvision
+docker compose -f compose.prod.yaml up -d --build
+docker compose -f compose.prod.yaml ps          # los tres deben quedar "healthy"
+docker compose -f compose.prod.yaml logs web | grep "certificate obtained"
+```
+
+Caddy obtiene el certificado en unos segundos, validando por el puerto 80: el DNS debe apuntar ya a la IP y el puerto 80 debe estar libre. El certificado queda en el volumen `tpvision-prod_caddy-data`, que no se debe borrar (pedirlo muchas veces choca con los límites de Let's Encrypt).
+
+La base parte vacía: los productos, los clientes y el historial de ventas se cargan en producción. Los datos de prueba del entorno local no se migran.
+
+Luego instalar los respaldos (ver [Respaldos](#respaldos)).
+
+### Comandos útiles
+
+En `/opt/tpvision`:
+
+```bash
+docker compose -f compose.prod.yaml ps                      # estado y salud
+docker compose -f compose.prod.yaml logs -f --tail 100 backend
+docker compose -f compose.prod.yaml exec backend python manage.py <comando>
+docker compose -f compose.prod.yaml restart backend         # p. ej. tras editar .env
+```
+
+Tras editar `.env`, recrear el servicio afectado para que lea los valores nuevos: `docker compose -f compose.prod.yaml up -d backend`.
+
+### Publicar una versión
+
+```bash
+cd /opt/tpvision
+deploy/publish.sh                 # publica origin/develop
+deploy/publish.sh feature/otra    # una rama de origin
+deploy/publish.sh 2b6f927         # un commit (también sirve para volver atrás)
+```
+
+El script:
+
+1. se niega a seguir si hay cambios sin commit en `/opt/tpvision`;
+2. hace un respaldo previo y aborta si falla;
+3. trae el código (`git fetch`) y se ubica en el commit pedido (`checkout --detach`);
+4. reconstruye y levanta (`up -d --build --wait`), lo que aplica las migraciones al arrancar el backend, y espera hasta 5 minutos (`WAIT_TIMEOUT`, en segundos) a que los tres servicios queden sanos.
+
+Si alguno no queda sano, muestra el estado, los últimos logs de cada servicio y los dos comandos para volver: `deploy/publish.sh <commit anterior>` y, si la versión fallida aplicó migraciones que no se pueden revertir, `deploy/restore.sh <respaldo del paso 2>`.
+
+`publish.sh` se ejecuta tal como estaba antes de publicar: si la versión publicada lo modifica, el cambio rige desde la publicación siguiente. Si el servidor está en una versión que todavía no tiene `deploy/publish.sh`, traerlo una vez con `git pull`.
+
+### Respaldos
+
+- **Qué y cuándo:** `deploy/backup.sh` hace un `pg_dump` (formato custom, comprimido) todos los días a las **04:00 de Chile**, con un timer de systemd (`tpvision-backup.timer`). Si el servidor estaba apagado a esa hora, se ejecuta al arrancar. `publish.sh` también respalda antes de cada publicación.
+- **Dónde:** `/var/backups/tpvision/tpvision-AAAA-MM-DD_HHMM.dump`, solo legible por el administrador. Se escriben primero en un temporal y se renombran solo si `pg_dump` terminó bien.
+- **Retención:** se borran los de 14 días o más, siempre después de un respaldo exitoso. Si un respaldo falla, no se borra nada y la falla queda en el journal.
+
+Instalación (una vez):
+
+```bash
+cd /opt/tpvision
+sudo install -d -o "$USER" -g "$USER" -m 700 /var/backups/tpvision
+sudo install -m 644 deploy/systemd/tpvision-backup.service deploy/systemd/tpvision-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now tpvision-backup.timer
+```
+
+El servicio corre como `sllanoscaro` (`User=` en `tpvision-backup.service`); si el administrador es otro, cambiarlo antes de instalar.
+
+Revisión:
+
+```bash
+systemctl list-timers tpvision-backup.timer       # próxima ejecución (en UTC: 07:00 en verano, 08:00 en invierno)
+journalctl -u tpvision-backup -n 20               # resultado de las últimas ejecuciones
+sudo systemctl start tpvision-backup.service       # respaldar ahora (o deploy/backup.sh)
+ls -lh /var/backups/tpvision
+```
+
+**Restaurar** (reemplaza todos los datos actuales):
+
+```bash
+cd /opt/tpvision
+deploy/restore.sh /var/backups/tpvision/tpvision-AAAA-MM-DD_HHMM.dump
+```
+
+Pide escribir `RESTAURAR`, detiene `web` y `backend`, restaura en una sola transacción (si falla, la base queda como estaba) y vuelve a levantar los servicios esperando a que queden sanos.
+
+**Copia al PC.** Los respaldos solo están en el disco de la VM: si se pierde la VM, se pierden con ella. Conviene bajarlos de vez en cuando:
+
+```bash
+scp -i ~/dev/ICC718/GCP/gcp 'sllanoscaro@34.176.208.88:/var/backups/tpvision/*.dump' ~/respaldos-tpvision/
+```
+
+Opcional y recomendado: programar **snapshots del disco** de la VM en GCP (*Compute Engine → Snapshots → Snapshot schedules*). No requieren detener la VM ni cambiar permisos, y protegen ante la pérdida del disco.
+
+### Historial de ventas en producción
+
+El CSV de [Historial previo al sistema](#historial-previo-al-sistema) no va en la imagen. Se copia al contenedor y se carga igual que en local:
+
+```bash
+scp -i ~/dev/ICC718/GCP/gcp backend/data/historial.csv sllanoscaro@34.176.208.88:/tmp/
+# en el servidor:
+cd /opt/tpvision
+docker compose -f compose.prod.yaml cp /tmp/historial.csv backend:/tmp/historial.csv
+docker compose -f compose.prod.yaml exec backend python manage.py import_sales_history /tmp/historial.csv --dry-run
+docker compose -f compose.prod.yaml exec backend python manage.py import_sales_history /tmp/historial.csv
+rm /tmp/historial.csv
+```
+
 ## Pruebas
 
 Con los servicios levantados:
@@ -319,9 +499,12 @@ frontend/src/
   pages/            Pantallas: customers/, inventory/, orders/, projection/ y routes/
   styles/           Tokens de diseño (colores, espacios, tipografía) y estilos globales
   test/             Utilidades de prueba (backend simulado, datos de ejemplo)
+deploy/             Producción: Caddyfile, respaldos, restauración, publicación y timer de systemd
 openspec/           Especificaciones y changes de OpenSpec
-compose.yaml        Servicios db, backend y frontend
-.env.example        Variables de entorno documentadas (copiar a .env)
+compose.yaml        Entorno local: servicios db, backend y frontend
+compose.prod.yaml   Producción: servicios web (Caddy), backend (Gunicorn) y db
+.env.example        Variables de entorno locales documentadas (copiar a .env)
+.env.prod.example   Variables de producción documentadas (copiar a .env en el servidor)
 ```
 
 Las reglas de negocio de los pedidos viven en el backend (`orders/services.py`): la API informa en cada pedido las transiciones permitidas (`allowed_transitions`) y los campos editables (`editable_fields`), y el frontend muestra las acciones a partir de ellos. Las rutas siguen el mismo criterio (`dispatch/services.py` y `allowed_actions`).
