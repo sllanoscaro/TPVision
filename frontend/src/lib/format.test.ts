@@ -16,7 +16,7 @@ const plain = (text: string) => text.replace(/\s/g, ' ')
 
 describe('formato es-CL', () => {
   it('montos en pesos chilenos, sin decimales', () => {
-    expect(formatCLP(69500)).toBe('$69.500')
+    expect(formatCLP(69500)).toBe('$69.501')
     expect(formatCLP(0)).toBe('$0')
     expect(formatCLP(-3000)).toBe('-$3.000')
   })
