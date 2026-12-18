@@ -216,3 +216,17 @@ def test_desarrollo_con_acceso_remoto_por_tailscale():
         "csrf_origins": ["http://localhost:5173", "https://mi-pc.tail1234.ts.net"],
         "proxy_header": ["HTTP_X_FORWARDED_PROTO", "https"],
     }
+
+
+def test_produccion_no_registra_401_como_error():
+    result = run_ok(
+        PRODUCTION_ENV,
+        f"""
+        from django.test import Client
+        response = Client().get("/api/me/", HTTP_HOST="{HOST}", HTTP_X_FORWARDED_PROTO="https")
+        print(response.status_code)
+        """,
+    )
+
+    assert result.stdout.strip() in ("401", "403")
+    assert "django.request" not in result.stderr

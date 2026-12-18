@@ -12,7 +12,7 @@
   - `ALLOWED_HOSTS = [PUBLIC_HOST]` y `CSRF_TRUSTED_ORIGINS` con `https://PUBLIC_HOST`;
   - `SECURE_PROXY_SSL_HEADER`;
   - cookies de sesión y CSRF `Secure`;
-  - un `LOGGING` que mande `django.request` y `django.security` a la consola desde WARNING.
+  - un `LOGGING` que mande a la consola `django.request` desde ERROR y `django.security` desde WARNING.
 
   Verificar con pruebas pytest que cargan la configuración en un subproceso con variables controladas:
   - falta cada variable obligatoria y el mensaje no incluye valores de otros secretos;
@@ -53,13 +53,13 @@
 
 ## 4. Preparación del servidor
 
-- [ ] 4.1 Crear un swap de 2 GB en `/swapfile`, persistente en `/etc/fstab`. Verificar con `swapon --show` y que sigue activo tras el reinicio de la tarea 8.1
-- [ ] 4.2 Instalar Docker Engine y el plugin de Compose desde el repositorio apt oficial de Docker, e instalar `git`. Habilitar el servicio `docker`, agregar `sllanoscaro` al grupo `docker` y limitar los logs en `/etc/docker/daemon.json` a 3 archivos de 10 MB. Verificar con `docker run --rm hello-world` sin `sudo`, con `systemctl is-enabled docker` y con `docker info` mostrando el límite de logs
-- [ ] 4.3 Subir `feature/despliegue-vps` a origin y clonar el repositorio por HTTPS en `/opt/tpvision`, con dueño `sllanoscaro`, en la rama `feature/despliegue-vps`. Verificar con `git -C /opt/tpvision log -1`
+- [x] 4.1 Crear un swap de 2 GB en `/swapfile`, persistente en `/etc/fstab`. Verificar con `swapon --show` y que sigue activo tras el reinicio de la tarea 8.1
+- [x] 4.2 Instalar Docker Engine y el plugin de Compose desde el repositorio apt oficial de Docker, e instalar `git`. Habilitar el servicio `docker`, agregar `sllanoscaro` al grupo `docker` y limitar los logs en `/etc/docker/daemon.json` a 3 archivos de 10 MB. Verificar con `docker run --rm hello-world` sin `sudo`, con `systemctl is-enabled docker` y con `docker info` mostrando el límite de logs
+- [x] 4.3 Subir `feature/despliegue-vps` a origin y clonar el repositorio por HTTPS en `/opt/tpvision`, con dueño `sllanoscaro`, en la rama `feature/despliegue-vps`. Verificar con `git -C /opt/tpvision log -1`
 
 ## 5. Primer despliegue con HTTPS
 
-- [ ] 5.1 Crear `/opt/tpvision/.env` a partir de `.env.prod.example`, con permisos `600`:
+- [x] 5.1 Crear `/opt/tpvision/.env` a partir de `.env.prod.example`, con permisos `600`:
   - generar en el servidor la clave de Django y la de PostgreSQL;
   - copiar del `.env` local las credenciales de Google y `GOOGLE_MAPS_API_KEY_PRODUCTION`, esta última como `GOOGLE_MAPS_API_KEY`, sin mostrarlas en el chat ni en logs;
   - `PUBLIC_HOST=tpvision.duckdns.org` y `ALLOWED_EMAILS` con los correos actuales.

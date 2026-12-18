@@ -109,7 +109,7 @@ El build se hace en el servidor. La e2-medium alcanza para compilar si tiene swa
 - `gunicorn` se agrega como dependencia de producción en `pyproject.toml`. Se instala también en desarrollo, pero ahí no se usa.
 - Arranque:
   1. el script de entrada ejecuta `python manage.py migrate --noinput`;
-  2. luego `exec gunicorn config.wsgi`, con 3 workers, timeout de 60 s y logs a stdout y stderr.
+  2. luego `exec gunicorn config.wsgi`, con 3 workers, timeout de 60 s, sin socket de control (`--no-control-socket`) y logs a stdout y stderr.
 - Con 2 vCPU y la RAM compartida con PostgreSQL, 3 workers sincrónicos bastan para una o dos personas. El timeout de 60 s cubre el cálculo de rutas con Google.
 - Migrar al arrancar mantiene la misma conducta que en desarrollo y cumple el paso "aplicar las migraciones" del spec. Si una migración falla, el contenedor no queda sano y el script de publicación lo informa.
 - No se ejecuta `collectstatic`, porque no hay estáticos de Django.
@@ -124,7 +124,7 @@ Cuando `DJANGO_DEBUG` es falso:
 - **Hosts permitidos.** `ALLOWED_HOSTS = [PUBLIC_HOST]` y `CSRF_TRUSTED_ORIGINS = ["https://" + PUBLIC_HOST]`. El healthcheck interno envía `Host: PUBLIC_HOST`, así que no hace falta permitir `localhost`.
 - **Detrás del proxy.** `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")`. Es seguro porque el backend no publica puertos y solo Caddy, desde la red interna de Docker, le habla. Caddy envía `X-Forwarded-Proto` por defecto. Así allauth arma con `https` la URI de retorno de Google.
 - **Cookies seguras.** `SESSION_COOKIE_SECURE` y `CSRF_COOKIE_SECURE` quedan activas.
-- **Registro de errores.** Un `LOGGING` explícito manda `django.request` y `django.security` a la consola desde el nivel WARNING, y llegan a `docker compose logs`. Sin él, Django con `DEBUG=False` solo intenta enviar los errores por correo a `ADMINS`, que no existe. Los errores 500 muestran la respuesta genérica de Django, sin trazas.
+- **Registro de errores.** Un `LOGGING` explícito manda a la consola `django.request` desde ERROR y `django.security` desde WARNING, y llegan a `docker compose logs`. Los 401 y 403 de quien no tiene sesión, incluido el healthcheck, no se registran como errores. Sin él, Django con `DEBUG=False` solo intenta enviar los errores por correo a `ADMINS`, que no existe. Los errores 500 muestran la respuesta genérica de Django, sin trazas.
 
 El modo de desarrollo no cambia: los valores por defecto y `REMOTE_HOST` funcionan como hoy.
 

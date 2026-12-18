@@ -68,6 +68,8 @@ else:
 
     # Con DEBUG=False, Django solo manda los errores por correo a ADMINS (que no
     # existe). Así quedan en la salida del contenedor (docker compose logs).
+    # django.request desde ERROR: los 401/403 de quien no tiene sesión (y del
+    # healthcheck) no son errores; los 500 sí quedan.
     LOGGING = {
         "version": 1,
         "disable_existing_loggers": False,
@@ -78,7 +80,7 @@ else:
             "console": {"class": "logging.StreamHandler", "formatter": "simple"},
         },
         "loggers": {
-            "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+            "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
             "django.security": {"handlers": ["console"], "level": "WARNING", "propagate": False},
         },
     }
