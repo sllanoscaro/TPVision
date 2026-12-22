@@ -21,8 +21,8 @@
 		-Server
 	}
 
-	# Rutas del backend. Los changes de WhatsApp agregan /webhooks/* aquí.
-	@backend path /api/* /_allauth/* /accounts/*
+	# Rutas del backend, incluidos los webhooks de servicios externos (WhatsApp).
+	@backend path /api/* /_allauth/* /accounts/* /webhooks/*
 	handle @backend {
 		reverse_proxy backend:8000
 	}

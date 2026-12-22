@@ -24,6 +24,9 @@ export default defineConfig({
       '/api': toBackend,
       '/_allauth': toBackend,
       '/accounts': toBackend,
+      // Webhook de WhatsApp, para la prueba con el número de prueba de Meta
+      // a través de Tailscale Funnel (ver README, "Avisos por WhatsApp").
+      '/webhooks': toBackend,
     },
   },
   test: {

@@ -42,13 +42,13 @@
 
 ## 4. Webhook y respuesta automática
 
-- [ ] 4.1 Implementar la vista `/webhooks/whatsapp/` de la decisión 5: verificación `GET` con `hub.verify_token` y firma `X-Hub-Signature-256` sobre el cuerpo crudo, ambas con `compare_digest`. Agregar `/webhooks` al proxy de `frontend/vite.config.ts` y `/webhooks/*` al matcher `@backend` de `deploy/caddy/Caddyfile`, actualizando su comentario. Verificar con pruebas:
+- [x] 4.1 Implementar la vista `/webhooks/whatsapp/` de la decisión 5: verificación `GET` con `hub.verify_token` y firma `X-Hub-Signature-256` sobre el cuerpo crudo, ambas con `compare_digest`. Agregar `/webhooks` al proxy de `frontend/vite.config.ts` y `/webhooks/*` al matcher `@backend` de `deploy/caddy/Caddyfile`, actualizando su comentario. Verificar con pruebas:
   - el desafío con el token correcto, y un 403 con otro token;
   - 403 sin firma o con una firma inválida, sin cambios en la base;
   - 200 con un evento firmado que no interesa;
   - la configuración de Caddy es válida con `caddy validate` en un contenedor desechable
-- [ ] 4.2 Procesar `statuses[]`: avanzar el estado por `wamid` sin retroceder y aplicar `failed` solo antes de entregado. Procesar `messages[]`: guardar el `InboundMessage`, asociarlo al cliente por celular normalizado e ignorar los repetidos. Verificar con pruebas de los escenarios de la spec: leído, estados desordenados, fallo después del envío, mensaje de un cliente registrado, mensaje sin texto y mismo mensaje entregado dos veces
-- [ ] 4.3 Implementar la respuesta automática de la decisión 6, con un `UPDATE` atómico sobre `AutoReplyThrottle`, la cola de un `AUTO_REPLY` con el enlace `https://wa.me/<número sin +>`, y nada si no hay contacto configurado. Verificar con pruebas:
+- [x] 4.2 Procesar `statuses[]`: avanzar el estado por `wamid` sin retroceder y aplicar `failed` solo antes de entregado. Procesar `messages[]`: guardar el `InboundMessage`, asociarlo al cliente por celular normalizado e ignorar los repetidos. Verificar con pruebas de los escenarios de la spec: leído, estados desordenados, fallo después del envío, mensaje de un cliente registrado, mensaje sin texto y mismo mensaje entregado dos veces
+- [x] 4.3 Implementar la respuesta automática de la decisión 6, con un `UPDATE` atómico sobre `AutoReplyThrottle`, la cola de un `AUTO_REPLY` con el enlace `https://wa.me/<número sin +>`, y nada si no hay contacto configurado. Verificar con pruebas:
   - primer mensaje: responde;
   - segundo mensaje 2 horas después: no responde;
   - pasadas 24 horas: vuelve a responder;
