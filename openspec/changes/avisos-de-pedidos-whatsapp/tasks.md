@@ -81,7 +81,7 @@
 
 ## 7. Documentación
 
-- [ ] 7.1 Agregar al README la sección "Avisos por WhatsApp", con:
+- [x] 7.1 Agregar al README la sección "Avisos por WhatsApp", con:
   - cómo funciona (cola, worker y webhook);
   - las variables `WHATSAPP_*` por nombre;
   - el emisor simulado y `whatsapp_simulate`;
