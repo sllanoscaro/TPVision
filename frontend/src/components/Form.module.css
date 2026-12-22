@@ -29,6 +29,14 @@
   min-inline-size: 0;
 }
 
+/* Control, ayuda y error: parten arriba y conservan su alto natural. */
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
 .label {
   font-weight: var(--weight-medium);
 }
@@ -69,11 +77,6 @@
 .control:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-/* Iconos nativos de fecha y hora visibles en el tema oscuro. */
-.control::-webkit-calendar-picker-indicator {
-  filter: invert(0.85);
 }
 
 select.control {
@@ -120,6 +123,17 @@ select.control {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: var(--space-3);
+}
+
+/* Las etiquetas comparten fila: los controles quedan alineados y con su alto normal
+   aunque una etiqueta ocupe dos líneas o solo un campo tenga ayuda o error. */
+.pair > .field {
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+
+.pair .label {
+  align-self: end;
 }
 
 .checkbox {

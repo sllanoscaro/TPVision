@@ -43,25 +43,27 @@ export function Field({ id, name = id, label, required = false, hint, error, cla
           </span>
         )}
       </label>
-      {children({
-        id,
-        name,
-        className: styles.control,
-        required: required || undefined,
-        'aria-invalid': Boolean(error),
-        'aria-describedby': describedBy,
-      })}
-      {hint && (
-        <p id={hintId} className={styles.hint}>
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} className={styles.error}>
-          <WarningCircle weight="bold" aria-hidden="true" />
-          <span>{error}</span>
-        </p>
-      )}
+      <div className={styles.body}>
+        {children({
+          id,
+          name,
+          className: styles.control,
+          required: required || undefined,
+          'aria-invalid': Boolean(error),
+          'aria-describedby': describedBy,
+        })}
+        {hint && (
+          <p id={hintId} className={styles.hint}>
+            {hint}
+          </p>
+        )}
+        {error && (
+          <p id={errorId} className={styles.error}>
+            <WarningCircle weight="bold" aria-hidden="true" />
+            <span>{error}</span>
+          </p>
+        )}
+      </div>
     </div>
   )
 }
