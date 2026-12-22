@@ -191,19 +191,31 @@ Todo protegido igual que el resto de la API.
 - Si se deja vacío, se guarda vacío y la respuesta automática se desactiva; la ayuda lo indica.
 - Al guardar, cierra el diálogo y muestra un `Flash` con el resultado, como el cargo por despacho.
 
-### 9. Textos de las plantillas (borrador para aprobar con el administrador)
+### 9. Textos de las plantillas (aprobados por el usuario el 2026-12-22)
 
-Todas son de categoría *utility*, en idioma `es`, con parámetros posicionales, sin botones y sin montos. Meta rechaza las plantillas que empiezan o terminan con un parámetro, así que ninguna lo hace.
+Todas son de categoría *utility*, en idioma `es_CL` ("Español (CHL)"), con variables con nombre, sin encabezado, pie ni botones, y sin montos.
+
+- **Categoría:** Meta exige que una plantilla de utilidad esté ligada a una transacción concreta, o la aprueba como marketing. Por eso cada texto identifica el pedido con su cantidad de bolsas, y se evitan los agradecimientos genéricos.
+- **Variables:** ningún texto empieza ni termina con una variable, y al crear cada plantilla se da un ejemplo de cada una.
 
 | Plantilla | Texto |
 | :-------- | :---- |
-| `pedido_confirmado` | Hola {{1}}, tu pedido de pellets quedó confirmado para el {{2}}, entre las {{3}} y las {{4}} horas. Te avisaremos cuando salga a reparto. |
-| `pedido_en_reparto` | Hola {{1}}, tu pedido de pellets salió a reparto y llegará hoy entre las {{2}} y las {{3}} horas. |
-| `pedido_entregado` | Hola {{1}}, tu pedido de pellets fue entregado. Gracias por tu compra. |
-| `pedido_reprogramado` | Hola {{1}}, hoy no pudimos entregar tu pedido de pellets. Te contactaremos para acordar una nueva fecha de entrega. |
-| `pedido_cancelado` | Hola {{1}}, tu pedido de pellets para el {{2}} fue cancelado. Si tienes dudas, escribe a este número y te indicaremos cómo contactarnos. |
+| `pedido_confirmado` | Hola {{nombre}}, tu pedido de {{bolsas}} de pellets quedó confirmado para el {{fecha}}, entre las {{hora_inicio}} y las {{hora_fin}} horas. Te avisaremos cuando salga a reparto. |
+| `pedido_en_reparto` | Hola {{nombre}}, tu pedido de {{bolsas}} de pellets salió a reparto y llegará hoy entre las {{hora_inicio}} y las {{hora_fin}} horas. |
+| `pedido_entregado` | Hola {{nombre}}, entregamos tu pedido de {{bolsas}} de pellets. Si notas algún problema con la entrega, escribe a este número. |
+| `pedido_reprogramado` | Hola {{nombre}}, hoy no pudimos entregar tu pedido de {{bolsas}} de pellets. Te contactaremos para acordar una nueva fecha de entrega. |
+| `pedido_cancelado` | Hola {{nombre}}, tu pedido de {{bolsas}} de pellets para el {{fecha}} fue cancelado. Si tienes dudas, escribe a este número y te indicaremos cómo contactarnos. |
 
-Los parámetros son estos: `{{1}}` es el nombre del cliente tal como está registrado; la fecha va en formato largo ("martes 23 de diciembre"); y las horas van como `10:00`.
+Los valores de las variables son estos:
+
+| Variable | Valor | Ejemplo |
+| :------- | :---- | :------ |
+| `nombre` | Nombre del cliente, tal como está registrado | María González |
+| `bolsas` | Total de bolsas del pedido, con la palabra en singular o plural | 20 bolsas, 1 bolsa |
+| `fecha` | Fecha de entrega, en formato largo | martes 23 de diciembre |
+| `hora_inicio` y `hora_fin` | Horas de la franja, como `HH:MM` | 10:00 y 13:00 |
+
+Si el pedido cambia de bolsas después del aviso (por ejemplo, durante el reparto), los avisos siguientes muestran el total vigente al crearse cada uno.
 
 **Respuesta automática** (texto libre): "Hola, este número solo envía avisos automáticos de tus pedidos de pellets. Para hacer un pedido o cualquier consulta, escríbenos aquí: https://wa.me/569XXXXXXXX".
 
@@ -262,4 +274,3 @@ Los parámetros son estos: `{{1}}` es el nombre del cliente tal como está regis
 ## Open Questions
 
 - La versión de la Graph API que se fija por defecto en `WHATSAPP_GRAPH_VERSION`: se toma la vigente al implementar, consultando la documentación de Meta.
-- Si Meta acepta las plantillas con el idioma `es` o pide `es_ES` o `es_MX`, porque no hay una variante para Chile. Solo cambia la configuración del código de idioma.

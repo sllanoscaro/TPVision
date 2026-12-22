@@ -2,7 +2,7 @@
 
 ## 1. Preparación
 
-- [ ] 1.1 Antes de programar, el usuario crea en el panel de Meta las 5 plantillas de la decisión 9 del diseño, con los textos que apruebe el administrador, y las envía a revisión. Verificar que las 5 aparezcan en el panel "en revisión" o "aprobadas", y anotar en el diseño cualquier cambio de texto o del código de idioma
+- [ ] 1.1 Antes de programar, el usuario crea en el panel de Meta las 5 plantillas de la decisión 9 del diseño, con los textos que apruebe el administrador, y las envía a revisión. Verificar que las 5 aparezcan en el panel "en revisión" o "aprobadas", y anotar en el diseño cualquier cambio de texto que pida Meta, y si alguna quedó como marketing
 - [ ] 1.2 Trabajar en la rama `feature/avisos-de-pedidos-whatsapp`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
 - [ ] 1.3 Crear la app `backend/whatsapp`, con `apps.py`, `tests/` y su registro en `INSTALLED_APPS`. Agregar a `config/settings.py` las variables `WHATSAPP_*` de la decisión 4: `WHATSAPP_SENDER` es `fake` por defecto, y `WHATSAPP_GRAPH_VERSION` toma por defecto la versión vigente, consultada en la documentación de Meta. Agregar también la validación de arranque: con `cloud`, falla si falta una variable. Agregarlas sin valores a `.env.example`, con un comentario. Verificar que `python manage.py check` pase con `fake`, y que con `WHATSAPP_SENDER=cloud` y una variable faltante falle nombrándola, sin mostrar valores
 
@@ -14,7 +14,7 @@
   - un índice para tomar los mensajes listos.
 
   Verificar con `makemigrations --check` sin cambios pendientes, y con pruebas de que no se pueden crear dos avisos para el mismo evento ni dos mensajes entrantes con el mismo `wamid`
-- [ ] 2.2 Implementar el receptor de `post_save` de `OrderEvent` con la tabla de la decisión 1, que crea el aviso con su plantilla y sus parámetros: nombre del cliente, fecha en formato largo en español y horas `HH:MM`. Verificar con pruebas que recorran las transiciones de la spec:
+- [ ] 2.2 Implementar el receptor de `post_save` de `OrderEvent` con la tabla de la decisión 1, que crea el aviso con su plantilla y sus variables con nombre de la decisión 9: nombre del cliente, total de bolsas con singular o plural, fecha en formato largo en español y horas `HH:MM`. Verificar con pruebas que recorran las transiciones de la spec:
   - confirmar, iniciar el reparto (desde el detalle y al iniciar la ruta), entregar, reprogramar y reconfirmar, y cancelar desde Confirmado: cada una crea un aviso;
   - entregar un pedido pagado crea un solo aviso;
   - cancelar desde Pendiente, registrar un pedido y pasar a Finalizado al marcar el pago no crean ninguno;
