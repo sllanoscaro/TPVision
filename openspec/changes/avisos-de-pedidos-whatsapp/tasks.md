@@ -75,7 +75,7 @@
 - [x] 6.2 En `OrderDetailPage`, agregar la tarjeta "Avisos de WhatsApp" de la decisión 8, después de Historial, cargada por separado para que un error en ella no rompa el detalle. Usar las skills ui-ux-pro-max y modern-web-guidance. Verificar:
   - con pruebas de Vitest: sin avisos, un aviso entregado, uno fallido con su motivo, la nota de envío simulado y el estado comunicado con texto, no solo con color;
   - con Playwright en el navegador, en escritorio y a 390 px, confirmando un pedido y simulando `delivered` y `failed` con `whatsapp_simulate`, sin errores en la consola
-- [ ] 6.3 En `OrdersPage`, agregar el botón [WhatsApp] y el diálogo "Avisos por WhatsApp" con el campo de celular de contacto, su ayuda, validación, resumen de errores y `Flash` al guardar, siguiendo el patrón de [Despacho]. Verificar:
+- [x] 6.3 En `OrdersPage`, agregar el botón [WhatsApp] y el diálogo "Avisos por WhatsApp" con el campo de celular de contacto, su ayuda, validación, resumen de errores y `Flash` al guardar, siguiendo el patrón de [Despacho]. Verificar:
   - con pruebas de Vitest: guardar válido, celular inválido con el error junto al campo y el foco en el resumen, y guardar vacío;
   - con Playwright: guardar el contacto, escribir al número con `whatsapp_simulate message` y ver en el log del worker la respuesta con el enlace al contacto
 
