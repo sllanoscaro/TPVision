@@ -36,7 +36,7 @@
   - el aviso de reparto espera al de confirmación pendiente;
   - un celular corregido antes del envío se respeta;
   - dos workers simultáneos no toman el mismo mensaje (`SKIP LOCKED`, con dos conexiones)
-- [ ] 3.3 Agregar el servicio `worker` a `compose.yaml` y a `compose.prod.yaml`, con la misma imagen y `.env` que `backend`, que dependa de que `backend` esté sano (así las migraciones ya corrieron), con `restart: unless-stopped` en producción. Verificar:
+- [x] 3.3 Agregar el servicio `worker` a `compose.yaml` y a `compose.prod.yaml`, con la misma imagen y `.env` que `backend`, que dependa de que `backend` esté sano (así las migraciones ya corrieron), con `restart: unless-stopped` en producción. Verificar:
   - en local, `docker compose up -d worker` y confirmar un pedido: el aviso pasa a enviado por el emisor simulado y el log del worker lo registra sin credenciales;
   - `docker compose -f compose.prod.yaml config` es válido
 
