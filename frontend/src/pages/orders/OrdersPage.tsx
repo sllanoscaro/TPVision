@@ -374,7 +374,7 @@ function FeeForm({ initial, onCancel, onSaved }: { initial: number; onCancel: ()
 
   return (
     <form className={formStyles.form} noValidate onSubmit={onSubmit} aria-label="Cargo por despacho">
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, ['delivery_fee'], () => 'delivery-fee')} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, ['delivery_fee'], () => 'delivery-fee')} />
       <Field
         id="delivery-fee"
         name="delivery_fee"
@@ -453,7 +453,7 @@ function ContactForm({ initial, onCancel, onSaved }: { initial: string; onCancel
 
   return (
     <form className={formStyles.form} noValidate onSubmit={onSubmit} aria-label="Avisos por WhatsApp">
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, ['admin_phone'], () => 'admin-phone')} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, ['admin_phone'], () => 'admin-phone')} />
       <Field
         id="admin-phone"
         name="admin_phone"

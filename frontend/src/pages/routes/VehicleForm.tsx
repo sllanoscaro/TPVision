@@ -118,7 +118,7 @@ export function VehicleForm({
   return (
     <>
       <form className={formStyles.form} noValidate onSubmit={onSubmit} aria-label="Datos del vehículo">
-        <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, FIELDS, fieldId)} />
+        <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, FIELDS, fieldId)} />
         <RequiredNote />
         <Field
           id={fieldId('name')}
