@@ -107,6 +107,7 @@ INSTALLED_APPS = [
     "dispatch",
     "inventory",
     "forecast",
+    "whatsapp",
 ]
 
 MIDDLEWARE = [
@@ -217,6 +218,36 @@ ACCOUNT_SIGNUP_FIELDS = ["email*"]
 # Key restringida a Geocoding API y Routes API. Vacía = la aplicación sigue
 # funcionando y las direcciones quedan con ubicación pendiente.
 GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "")
+
+# --- WhatsApp Cloud API (app whatsapp) ---------------------------------------
+# "fake" (por defecto) registra los mensajes sin llamar a Meta: así el entorno
+# local nunca escribe a clientes reales. "cloud" envía de verdad y exige todas
+# las variables de WHATSAPP_CLOUD_REQUIRED; el mensaje de error nombra solo las
+# que faltan, nunca valores.
+WHATSAPP_SENDER = os.environ.get("WHATSAPP_SENDER", "").strip().lower() or "fake"
+if WHATSAPP_SENDER not in ("fake", "cloud"):
+    raise ImproperlyConfigured('WHATSAPP_SENDER debe ser "fake" o "cloud".')
+WHATSAPP_CLOUD_REQUIRED = (
+    "WHATSAPP_ACCESS_TOKEN",
+    "WHATSAPP_PHONE_NUMBER_ID",
+    "WHATSAPP_BUSINESS_ACCOUNT_ID",
+    "WHATSAPP_APP_SECRET",
+    "WHATSAPP_VERIFY_TOKEN",
+)
+if WHATSAPP_SENDER == "cloud":
+    missing = [name for name in WHATSAPP_CLOUD_REQUIRED if not os.environ.get(name, "").strip()]
+    if missing:
+        raise ImproperlyConfigured(
+            'Con WHATSAPP_SENDER="cloud" faltan variables de entorno: ' + ", ".join(missing)
+        )
+WHATSAPP_ACCESS_TOKEN = os.environ.get("WHATSAPP_ACCESS_TOKEN", "").strip()
+WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "").strip()
+WHATSAPP_BUSINESS_ACCOUNT_ID = os.environ.get("WHATSAPP_BUSINESS_ACCOUNT_ID", "").strip()
+# Secreto de la app de Meta: firma (X-Hub-Signature-256) de los eventos del webhook.
+WHATSAPP_APP_SECRET = os.environ.get("WHATSAPP_APP_SECRET", "").strip()
+# Token que se ingresa en Meta al configurar la URL del webhook.
+WHATSAPP_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "").strip()
+WHATSAPP_GRAPH_VERSION = os.environ.get("WHATSAPP_GRAPH_VERSION", "").strip() or "v26.0"
 
 # --- Django REST Framework ---------------------------------------------------
 REST_FRAMEWORK = {

@@ -2,9 +2,9 @@
 
 ## 1. Preparación
 
-- [ ] 1.1 Antes de programar, el usuario crea en el panel de Meta las 5 plantillas de la decisión 9 del diseño, con los textos que apruebe el administrador, y las envía a revisión. Verificar que las 5 aparezcan en el panel "en revisión" o "aprobadas", y anotar en el diseño cualquier cambio de texto que pida Meta, y si alguna quedó como marketing
-- [ ] 1.2 Trabajar en la rama `feature/avisos-de-pedidos-whatsapp`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
-- [ ] 1.3 Crear la app `backend/whatsapp`, con `apps.py`, `tests/` y su registro en `INSTALLED_APPS`. Agregar a `config/settings.py` las variables `WHATSAPP_*` de la decisión 4: `WHATSAPP_SENDER` es `fake` por defecto, y `WHATSAPP_GRAPH_VERSION` toma por defecto la versión vigente, consultada en la documentación de Meta. Agregar también la validación de arranque: con `cloud`, falla si falta una variable. Agregarlas sin valores a `.env.example`, con un comentario. Verificar que `python manage.py check` pase con `fake`, y que con `WHATSAPP_SENDER=cloud` y una variable faltante falle nombrándola, sin mostrar valores
+- [x] 1.1 Antes de programar, el usuario crea en el panel de Meta las 5 plantillas de la decisión 9 del diseño, con los textos que apruebe el administrador, y las envía a revisión. Verificar que las 5 aparezcan en el panel "en revisión" o "aprobadas", y anotar en el diseño cualquier cambio de texto que pida Meta, y si alguna quedó como marketing
+- [x] 1.2 Trabajar en la rama `feature/avisos-de-pedidos-whatsapp`, creada desde `develop` según Gitflow. Verificar con `git branch --show-current`
+- [x] 1.3 Crear la app `backend/whatsapp`, con `apps.py`, `tests/` y su registro en `INSTALLED_APPS`. Agregar a `config/settings.py` las variables `WHATSAPP_*` de la decisión 4: `WHATSAPP_SENDER` es `fake` por defecto, y `WHATSAPP_GRAPH_VERSION` toma por defecto la versión vigente, consultada en la documentación de Meta. Agregar también la validación de arranque: con `cloud`, falla si falta una variable. Agregarlas sin valores a `.env.example`, con un comentario. Verificar que `python manage.py check` pase con `fake`, y que con `WHATSAPP_SENDER=cloud` y una variable faltante falle nombrándola, sin mostrar valores
 
 ## 2. Modelos y regla de avisos
 
