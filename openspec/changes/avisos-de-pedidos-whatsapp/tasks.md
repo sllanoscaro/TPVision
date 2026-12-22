@@ -54,7 +54,7 @@
   - pasadas 24 horas: vuelve a responder;
   - sin contacto: no responde y el mensaje queda guardado;
   - dos mensajes simultáneos del mismo número encolan una sola respuesta
-- [ ] 4.4 Crear el comando `whatsapp_simulate`, con `status <wamid> delivered|read|failed` y `message <celular> "<texto>"`, que firma con `WHATSAPP_APP_SECRET` y envía al webhook local. Si el secreto no está configurado, termina con un mensaje claro. Verificar en local: simular `read` sobre un aviso enviado lo deja leído, y simular un mensaje encola la respuesta automática, que el worker envía con el emisor simulado
+- [x] 4.4 Crear el comando `whatsapp_simulate`, con `status <wamid> delivered|read|failed` y `message <celular> "<texto>"`, que firma con `WHATSAPP_APP_SECRET` y envía al webhook local. Si el secreto no está configurado, termina con un mensaje claro. Verificar en local: simular `read` sobre un aviso enviado lo deja leído, y simular un mensaje encola la respuesta automática, que el worker envía con el emisor simulado
 
 ## 5. API
 
