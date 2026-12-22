@@ -275,6 +275,20 @@ def test_sin_contacto_no_responde_y_guarda_el_mensaje():
     assert not AutoReplyThrottle.objects.exists()
 
 
+@pytest.mark.django_db
+def test_una_reaccion_se_guarda_sin_respuesta(contact):
+    # Meta envía la reacción como un mensaje; responderla sería molesto ("👍" a un aviso).
+    post(message_event(kind="reaction", message_id="wamid.out.1", emoji="👍"))
+
+    inbound = InboundMessage.objects.get()
+    assert (inbound.type, inbound.text) == ("reaction", "👍")
+    assert not OutgoingMessage.objects.filter(kind=MessageKind.AUTO_REPLY).exists()
+    # Tampoco consume la respuesta del día: si después escribe, la recibe.
+    assert not AutoReplyThrottle.objects.exists()
+    post(message_event(wamid="wamid.in.2"))
+    assert OutgoingMessage.objects.filter(kind=MessageKind.AUTO_REPLY).count() == 1
+
+
 @pytest.mark.django_db(transaction=True)
 def test_dos_mensajes_simultaneos_encolan_una_sola_respuesta(contact):
     barrier = threading.Barrier(2)

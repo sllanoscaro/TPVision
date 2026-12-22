@@ -148,7 +148,7 @@ El sistema SHALL guardar cada mensaje que un cliente o un número desconocido en
 - **THEN** el mensaje queda guardado con su tipo y sin asociarse a ningún cliente
 
 ### Requirement: Respuesta automática con el contacto del administrador
-Cuando llega un mensaje entrante, el sistema SHALL responder con un texto que invita a escribir al administrador e incluye su contacto, como máximo una vez cada 24 horas por número. El administrador MUST NOT recibir un aviso por los mensajes entrantes.
+Cuando llega un mensaje entrante, el sistema SHALL responder con un texto que invita a escribir al administrador e incluye su contacto, como máximo una vez cada 24 horas por número. Una reacción con emoji a un mensaje MUST NOT recibir respuesta. El administrador MUST NOT recibir un aviso por los mensajes entrantes.
 
 #### Scenario: Primer mensaje del día
 - **WHEN** un número que no recibió la respuesta automática en las últimas 24 horas escribe al número del negocio
@@ -161,6 +161,10 @@ Cuando llega un mensaje entrante, el sistema SHALL responder con un texto que in
 #### Scenario: Contacto no configurado
 - **WHEN** llega un mensaje entrante y el contacto del administrador no está configurado
 - **THEN** el mensaje queda guardado y el sistema no responde
+
+#### Scenario: Reacción a un aviso
+- **WHEN** un cliente reacciona con un emoji a un aviso de su pedido
+- **THEN** la reacción queda guardada y el sistema no responde
 
 ### Requirement: Contacto del administrador
 El sistema SHALL permitir al administrador configurar el celular que la respuesta automática entrega como contacto, con las mismas reglas de normalización y validación del celular de los clientes. La respuesta automática MUST incluir un enlace que abra un chat de WhatsApp con ese celular.

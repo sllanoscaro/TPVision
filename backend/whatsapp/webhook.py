@@ -64,6 +64,10 @@ def apply_status(status: dict) -> bool:
     return bool(OutgoingMessage.objects.filter(wamid=wamid, status__in=allowed_from).update(**fields))
 
 
+# Tipos de mensaje entrante que no reciben la respuesta automática.
+NO_REPLY_TYPES = {"reaction"}
+
+
 def _text_of(message: dict) -> str:
     kind = message.get("type")
     body = message.get(kind) if isinstance(message.get(kind), dict) else {}
@@ -74,6 +78,8 @@ def _text_of(message: dict) -> str:
     if kind == "interactive":
         reply = body.get("button_reply") or body.get("list_reply") or {}
         return reply.get("title", "")
+    if kind == "reaction":
+        return body.get("emoji", "")
     # Fotos, documentos y videos pueden traer una leyenda.
     return body.get("caption", "")
 
@@ -106,7 +112,9 @@ def receive_message(message: dict) -> InboundMessage | None:
         if not created:
             return None
         logger.info("WhatsApp: mensaje entrante de %s (%s)", masked(phone), inbound.type)
-        queue_auto_reply(phone)
+        # Una reacción con emoji (p. ej., 👍 a un aviso) no se responde.
+        if inbound.type not in NO_REPLY_TYPES:
+            queue_auto_reply(phone)
     return inbound
 
 
