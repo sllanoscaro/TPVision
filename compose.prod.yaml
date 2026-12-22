@@ -61,6 +61,23 @@ services:
       start_period: 60s
       start_interval: 5s
 
+  # Envía los mensajes de WhatsApp en cola (ver README, "Avisos por WhatsApp").
+  # Misma imagen y .env que backend; arranca cuando backend ya migró.
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DJANGO_DEBUG: "false"
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    command: ["python", "manage.py", "whatsapp_worker"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
   web:
     build:
       context: ./frontend

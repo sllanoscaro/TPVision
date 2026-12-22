@@ -364,7 +364,7 @@ function ProductForm({
   return (
     <>
     <form className={formStyles.form} noValidate onSubmit={onSubmit} aria-label="Datos del producto">
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, FIELDS, fieldId)} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, FIELDS, fieldId)} />
       <RequiredNote />
       <Field id={fieldId('brand')} name="brand" label="Marca" required error={error('brand')}>
         {(control) => (

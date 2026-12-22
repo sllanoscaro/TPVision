@@ -138,7 +138,7 @@ Es una vista de Django simple, no de DRF, con `csrf_exempt` y sin autenticación
   2. Procesa el evento en una transacción y responde 200. También responde 200 a eventos válidos que no le interesan, para que Meta no los reintente.
      - Para cada `statuses[]`, actualiza el `OutgoingMessage` con ese `wamid`. Es idempotente, porque solo avanza de estado.
      - Para cada `messages[]`, crea un `InboundMessage` con `wamid` único. Si ya existía, lo ignora: así no se duplica ni se repite la respuesta.
-     - Si el mensaje es nuevo, aplica la respuesta automática (decisión 6).
+     - Si el mensaje es nuevo y no es una reacción con emoji, aplica la respuesta automática (decisión 6).
 
 El procesamiento es corto y solo escribe en la base. El envío de la respuesta queda en la cola, así que el webhook nunca espera a Meta.
 

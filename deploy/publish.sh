@@ -61,7 +61,7 @@ main() {
     echo "ERROR: algún servicio no quedó sano." >&2
     docker compose -f compose.prod.yaml ps --all --format '{{.Service}}: {{.Status}}' >&2
     local service
-    for service in backend web db; do
+    for service in backend worker web db; do
         echo "--- Últimos logs de $service" >&2
         docker compose -f compose.prod.yaml logs --no-color --tail 25 "$service" >&2 || true
     done

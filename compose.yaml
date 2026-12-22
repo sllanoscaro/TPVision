@@ -34,6 +34,22 @@ services:
       retries: 20
       start_period: 10s
 
+  # Envía los mensajes de WhatsApp en cola (ver README, "Avisos por WhatsApp").
+  # Con WHATSAPP_SENDER=fake (por defecto) solo los registra, sin llamar a Meta.
+  worker:
+    build: ./backend
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    volumes:
+      - ./backend:/app
+    command: ["python", "manage.py", "whatsapp_worker"]
+    depends_on:
+      # Sano = ya migró: el worker no arranca sobre tablas que aún no existen.
+      backend:
+        condition: service_healthy
+
   frontend:
     build: ./frontend
     environment:

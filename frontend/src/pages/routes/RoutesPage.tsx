@@ -246,7 +246,7 @@ function GenerateForm({ initial, onCancel }: { initial: string; onCancel: () => 
 
   return (
     <form className={formStyles.form} noValidate onSubmit={onSubmit} aria-label="Generar ruta">
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, ['date'], () => 'route-date')} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, ['date'], () => 'route-date')} />
       <Field
         id="route-date"
         name="date"

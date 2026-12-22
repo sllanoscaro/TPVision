@@ -101,7 +101,7 @@ export function CountForm({
 
   return (
     <form className={formStyles.form} noValidate onSubmit={onSubmit} aria-label="Ajuste por conteo">
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, FIELDS, fieldId)} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, FIELDS, fieldId)} />
       <RequiredNote />
       <Field id={fieldId('product')} name="product" label="Producto" required error={error('product')}>
         {(control) => (
