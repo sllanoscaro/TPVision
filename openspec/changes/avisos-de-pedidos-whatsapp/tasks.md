@@ -58,7 +58,7 @@
 
 ## 5. API
 
-- [ ] 5.1 Exponer:
+- [x] 5.1 Exponer:
   - `GET` y `PUT /api/settings/whatsapp-contact/`, que valida y normaliza con `normalize_cl_mobile()` y acepta vacío para desactivar la respuesta;
   - `GET /api/orders/<id>/notifications/`, en la app `whatsapp`, con los avisos del más reciente al más antiguo: estado que los originó, fecha de creación, estado de entrega (con `SENDING` mostrado como pendiente), motivo y si fue simulado.
 
