@@ -99,7 +99,7 @@
   - un cliente de prueba con un celular autorizado.
 
   Verificar que confirmar, iniciar el reparto, entregar y cancelar otro pedido confirmado lleguen al celular, que el detalle muestre entregado y leído, y que la respuesta automática llegue una sola vez. Al terminar, volver a `WHATSAPP_SENDER=fake` y quitar el *override*
-- [ ] 8.3 Integrar en `develop` con `merge --no-ff` después de verificar, y borrar la rama local. Verificar que `git log --graph` muestre el merge y que la CI del push a `develop` pase
+- [x] 8.3 Integrar en `develop` con `merge --no-ff` después de verificar, y borrar la rama local. Verificar que `git log --graph` muestre el merge y que la CI del push a `develop` pase
 
 ## Workflow follow-up
 
