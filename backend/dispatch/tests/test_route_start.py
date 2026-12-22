@@ -181,3 +181,13 @@ def test_iniciar_el_reparto_no_verifica_el_stock(api, draft):
     assert response.status_code == 200
     assert statuses(draft) == [OrderStatus.OUT_FOR_DELIVERY] * 4
     assert not any(o.events.filter(kind=OrderEventKind.STOCK_SHORTAGE).exists() for o in draft)
+
+
+def test_iniciar_el_reparto_avisa_a_cada_cliente(api, draft):
+    """Cruce con la app whatsapp: cada pedido que sale a repartir genera su aviso."""
+    from whatsapp.models import OutgoingMessage
+
+    api.post(url(suffix="start/"))
+
+    for order in draft:
+        assert OutgoingMessage.objects.filter(order=order, template="pedido_en_reparto").count() == 1

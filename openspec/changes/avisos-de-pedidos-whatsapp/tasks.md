@@ -8,13 +8,13 @@
 
 ## 2. Modelos y regla de avisos
 
-- [ ] 2.1 Crear los modelos y la migración de la decisión 2: `OutgoingMessage` (tipos `ORDER_STATUS` y `AUTO_REPLY`; estados `PENDING`, `SENDING`, `SENT`, `DELIVERED`, `READ` y `FAILED`), `InboundMessage`, `AutoReplyThrottle` y `WhatsAppSettings`, esta última con una fila única. Deben tener:
+- [x] 2.1 Crear los modelos y la migración de la decisión 2: `OutgoingMessage` (tipos `ORDER_STATUS` y `AUTO_REPLY`; estados `PENDING`, `SENDING`, `SENT`, `DELIVERED`, `READ` y `FAILED`), `InboundMessage`, `AutoReplyThrottle` y `WhatsAppSettings`, esta última con una fila única. Deben tener:
   - `order_event` 1:1 único;
   - `wamid` único y nulo en los mensajes salientes, y único en los entrantes;
   - un índice para tomar los mensajes listos.
 
   Verificar con `makemigrations --check` sin cambios pendientes, y con pruebas de que no se pueden crear dos avisos para el mismo evento ni dos mensajes entrantes con el mismo `wamid`
-- [ ] 2.2 Implementar el receptor de `post_save` de `OrderEvent` con la tabla de la decisión 1, que crea el aviso con su plantilla y sus variables con nombre de la decisión 9: nombre del cliente, total de bolsas con singular o plural, fecha en formato largo en español y horas `HH:MM`. Verificar con pruebas que recorran las transiciones de la spec:
+- [x] 2.2 Implementar el receptor de `post_save` de `OrderEvent` con la tabla de la decisión 1, que crea el aviso con su plantilla y sus variables con nombre de la decisión 9: nombre del cliente, total de bolsas con singular o plural, fecha en formato largo en español y horas `HH:MM`. Verificar con pruebas que recorran las transiciones de la spec:
   - confirmar, iniciar el reparto (desde el detalle y al iniciar la ruta), entregar, reprogramar y reconfirmar, y cancelar desde Confirmado: cada una crea un aviso;
   - entregar un pedido pagado crea un solo aviso;
   - cancelar desde Pendiente, registrar un pedido y pasar a Finalizado al marcar el pago no crean ninguno;
