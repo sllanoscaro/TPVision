@@ -23,11 +23,11 @@
 
 ## 3. Emisor y proceso de envío
 
-- [ ] 3.1 Implementar `whatsapp/cloud_api.py` con `CloudApiSender`, sobre `urllib.request` con un *timeout* de 10 s, y `FakeSender`, ambos con `send_template` y `send_text`. Clasificar las respuestas en éxito (`wamid`), error transitorio o error permanente, con un motivo en español según la decisión 3. Verificar con pruebas sin red, simulando `urlopen`, para:
+- [x] 3.1 Implementar `whatsapp/cloud_api.py` con `CloudApiSender`, sobre `urllib.request` con un *timeout* de 10 s, y `FakeSender`, ambos con `send_template` y `send_text`. Clasificar las respuestas en éxito (`wamid`), error transitorio o error permanente, con un motivo en español según la decisión 3. Verificar con pruebas sin red, simulando `urlopen`, para:
   - el cuerpo JSON exacto de una plantilla y de un texto;
   - los códigos `130429`, `131026`, `132001`, `190`, HTTP 5xx y un *timeout*;
   - que el token no aparezca en ningún motivo ni log (usando `caplog`)
-- [ ] 3.2 Implementar el comando `whatsapp_worker`, con el ciclo de la decisión 2, los reintentos con esperas de 1, 5 y 15 minutos y de 1 y 3 horas, la recuperación de `SENDING` al arrancar y el celular del cliente leído al enviar. Verificar con pruebas de una iteración del ciclo:
+- [x] 3.2 Implementar el comando `whatsapp_worker`, con el ciclo de la decisión 2, los reintentos con esperas de 1, 5 y 15 minutos y de 1 y 3 horas, la recuperación de `SENDING` al arrancar y el celular del cliente leído al enviar. Verificar con pruebas de una iteración del ciclo:
   - envío exitoso;
   - error transitorio y reintento programado;
   - intentos agotados, que dejan el aviso fallido con el último motivo;

@@ -70,20 +70,27 @@ else:
     # existe). Así quedan en la salida del contenedor (docker compose logs).
     # django.request desde ERROR: los 401/403 de quien no tiene sesión (y del
     # healthcheck) no son errores; los 500 sí quedan.
-    LOGGING = {
-        "version": 1,
-        "disable_existing_loggers": False,
-        "formatters": {
-            "simple": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
-        },
-        "handlers": {
-            "console": {"class": "logging.StreamHandler", "formatter": "simple"},
-        },
-        "loggers": {
-            "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
-            "django.security": {"handlers": ["console"], "level": "WARNING", "propagate": False},
-        },
+    PRODUCTION_LOGGERS = {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "django.security": {"handlers": ["console"], "level": "WARNING", "propagate": False},
     }
+
+# Registros en la salida del contenedor (docker compose logs). Los de WhatsApp
+# (envíos y fallos, sin credenciales ni celulares completos) desde INFO.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+    },
+    "loggers": {
+        "whatsapp": {"handlers": ["console"], "level": "INFO"},
+        **({} if DEBUG else PRODUCTION_LOGGERS),
+    },
+}
 
 # Sin django.contrib.admin: su ingreso con contraseña sería una puerta
 # alternativa al acceso con Google.
