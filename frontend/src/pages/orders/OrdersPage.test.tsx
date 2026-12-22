@@ -219,3 +219,75 @@ describe('cargo por despacho', () => {
     expect(backend.requests.filter((request) => request.method === 'PUT')).toEqual([])
   })
 })
+
+describe('contacto de la respuesta automática de WhatsApp', () => {
+  const HINT =
+    'Los clientes que escriban al número de avisos recibirán este número para hablar contigo. Déjalo vacío para no responderles.'
+
+  function contactBackend(initial = '') {
+    let phone = initial
+    return mockBackend('authenticated', {
+      'GET /api/orders/': () => [],
+      'GET /api/settings/whatsapp-contact/': () => ({ admin_phone: phone, updated_at: '2026-12-22T15:00:00Z' }),
+      'PUT /api/settings/whatsapp-contact/': ({ body }) => {
+        const raw = (body as { admin_phone: string }).admin_phone
+        const digits = raw.replace(/\D/g, '').replace(/^56/, '')
+        phone = raw ? `+56${digits}` : ''
+        return { admin_phone: phone, updated_at: '2026-12-22T15:01:00Z' }
+      },
+    })
+  }
+
+  it('guarda un celular válido y lo confirma', async () => {
+    const backend = contactBackend()
+    const { user } = renderApp('/pedidos')
+    await user.click(await screen.findByRole('button', { name: 'WhatsApp' }))
+    const dialog = screen.getByRole('dialog', { name: 'Avisos por WhatsApp' })
+    const input = await within(dialog).findByRole('textbox', { name: 'Celular de contacto' })
+    expect(input).toHaveValue('')
+    expect(input).toHaveFocus()
+    expect(input).toHaveAttribute('type', 'tel')
+    expect(input).toHaveAttribute('autocomplete', 'tel')
+    expect(input).toHaveAccessibleDescription(HINT)
+
+    await user.type(input, '9 1234 5678')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar contacto' }))
+
+    expect(
+      await screen.findByText('La respuesta automática de WhatsApp entregará el contacto +56 9 1234 5678.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(backend.requests.find((request) => request.method === 'PUT')?.body).toEqual({ admin_phone: '9 1234 5678' })
+  })
+
+  it('rechaza un teléfono que no es celular, con el error junto al campo y el foco en el resumen', async () => {
+    const backend = contactBackend()
+    const { user } = renderApp('/pedidos')
+    await user.click(await screen.findByRole('button', { name: 'WhatsApp' }))
+    const input = await screen.findByRole('textbox', { name: 'Celular de contacto' })
+
+    await user.type(input, '45 221 3344')
+    await user.click(screen.getByRole('button', { name: 'Guardar contacto' }))
+
+    expect(input).toHaveAccessibleDescription(/El celular no es válido\. Escribe un celular chileno, por ejemplo 9 1234 5678\./)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    const summary = screen.getByRole('alert')
+    await waitFor(() => expect(summary).toHaveFocus())
+    expect(within(summary).getByRole('link', { name: /El celular no es válido/ })).toHaveAttribute('href', '#admin-phone')
+    expect(backend.requests.filter((request) => request.method === 'PUT')).toEqual([])
+  })
+
+  it('muestra el contacto actual y guardarlo vacío desactiva la respuesta', async () => {
+    const backend = contactBackend('+56987654321')
+    const { user } = renderApp('/pedidos')
+    await user.click(await screen.findByRole('button', { name: 'WhatsApp' }))
+    const input = await screen.findByRole('textbox', { name: 'Celular de contacto' })
+    expect(input).toHaveValue('+56 9 8765 4321')
+
+    await user.clear(input)
+    await user.click(screen.getByRole('button', { name: 'Guardar contacto' }))
+
+    expect(await screen.findByText('La respuesta automática de WhatsApp quedó desactivada.')).toBeInTheDocument()
+    expect(backend.requests.find((request) => request.method === 'PUT')?.body).toEqual({ admin_phone: '' })
+  })
+})

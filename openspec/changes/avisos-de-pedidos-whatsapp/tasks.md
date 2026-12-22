@@ -71,7 +71,7 @@
 
 ## 6. Interfaz
 
-- [ ] 6.1 En `frontend/src/lib/`, agregar los tipos y las funciones de los dos endpoints, junto con las etiquetas y los iconos de cada estado de entrega según la decisión 8. Verificar con `tsc -b` y oxlint sin errores
+- [x] 6.1 En `frontend/src/lib/`, agregar los tipos y las funciones de los dos endpoints, junto con las etiquetas y los iconos de cada estado de entrega según la decisión 8. Verificar con `tsc -b` y oxlint sin errores
 - [ ] 6.2 En `OrderDetailPage`, agregar la tarjeta "Avisos de WhatsApp" de la decisión 8, después de Historial, cargada por separado para que un error en ella no rompa el detalle. Usar las skills ui-ux-pro-max y modern-web-guidance. Verificar:
   - con pruebas de Vitest: sin avisos, un aviso entregado, uno fallido con su motivo, la nota de envío simulado y el estado comunicado con texto, no solo con color;
   - con Playwright en el navegador, en escritorio y a 390 px, confirmando un pedido y simulando `delivered` y `failed` con `whatsapp_simulate`, sin errores en la consola

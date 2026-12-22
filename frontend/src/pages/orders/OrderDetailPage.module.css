@@ -211,3 +211,31 @@
   block-size: 1.25rem;
   flex-shrink: 0;
 }
+
+/* --- Avisos de WhatsApp (OrderNotifications) --- */
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.noticeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.noticeReason {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.noticeProblem {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}

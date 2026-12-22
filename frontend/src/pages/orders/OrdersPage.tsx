@@ -1,4 +1,4 @@
-import { Check, CurrencyCircleDollar, FloppyDisk, FunnelSimple, Plus, Receipt } from '@phosphor-icons/react'
+import { Check, CurrencyCircleDollar, FloppyDisk, FunnelSimple, Plus, Receipt, WhatsappLogo } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -15,7 +15,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { StatusBadge, Tag } from '../../components/StatusBadge'
 import { ApiError, FORM_ERRORS } from '../../lib/api'
 import type { FieldErrors } from '../../lib/api'
-import { communeLabel } from '../../lib/customers'
+import { communeLabel, formatPhone, isChileanMobile } from '../../lib/customers'
 import { formatCLP, formatInteger, formatShortDate, formatWindow, parseAmount } from '../../lib/format'
 import { getDeliveryFee, listOrders, ORDER_STATUSES, setDeliveryFee, STATUS_LABELS } from '../../lib/orders'
 import type { Order, OrderStatus } from '../../lib/orders'
@@ -23,6 +23,7 @@ import { listProducts } from '../../lib/products'
 import { summaryItems, useForm } from '../../lib/useForm'
 import { rememberOrdersSearch } from '../../lib/ordersList'
 import { useResource } from '../../lib/useResource'
+import { getWhatsAppContact, setWhatsAppContact } from '../../lib/whatsapp'
 import listStyles from '../List.module.css'
 import styles from './OrdersPage.module.css'
 
@@ -48,6 +49,7 @@ export function OrdersPage() {
   const filters = readFilters(params)
   const [feeOpen, setFeeOpen] = useState(false)
   const [feeMessage, setFeeMessage] = useState('')
+  const [contactOpen, setContactOpen] = useState(false)
   const search = params.toString()
   useEffect(() => rememberOrdersSearch(search), [search])
   const filtered = filters.status.length > 0 || Boolean(filters.from) || Boolean(filters.to) || Boolean(filters.product)
@@ -93,6 +95,10 @@ export function OrdersPage() {
             <Button variant="secondary" onClick={() => setFeeOpen(true)}>
               <CurrencyCircleDollar aria-hidden="true" />
               Despacho
+            </Button>
+            <Button variant="secondary" onClick={() => setContactOpen(true)}>
+              <WhatsappLogo aria-hidden="true" />
+              WhatsApp
             </Button>
             <ButtonLink to="/pedidos/nuevo">
               <Plus weight="bold" aria-hidden="true" />
@@ -239,6 +245,20 @@ export function OrdersPage() {
           }}
         />
       </Dialog>
+
+      <Dialog open={contactOpen} title="Avisos por WhatsApp" onClose={() => setContactOpen(false)}>
+        <WhatsAppContactForm
+          onCancel={() => setContactOpen(false)}
+          onSaved={(phone) => {
+            setContactOpen(false)
+            setFeeMessage(
+              phone
+                ? `La respuesta automática de WhatsApp entregará el contacto ${formatPhone(phone)}.`
+                : 'La respuesta automática de WhatsApp quedó desactivada.',
+            )
+          }}
+        />
+      </Dialog>
     </div>
   )
 }
@@ -380,6 +400,83 @@ function FeeForm({ initial, onCancel, onSaved }: { initial: number; onCancel: ()
         <Button type="submit" busy={saving} busyLabel="Guardando…">
           <FloppyDisk aria-hidden="true" />
           Guardar cargo
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+type ContactValues = { admin_phone: string }
+
+function validateContact(values: ContactValues): FieldErrors {
+  const phone = values.admin_phone.trim()
+  if (phone && !isChileanMobile(phone))
+    return { admin_phone: ['El celular no es válido. Escribe un celular chileno, por ejemplo 9 1234 5678.'] }
+  return {}
+}
+
+function WhatsAppContactForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (phone: string) => void }) {
+  const current = useResource(getWhatsAppContact)
+  return (
+    <LoadState resource={current}>
+      {(data) => <ContactForm initial={data.admin_phone} onCancel={onCancel} onSaved={onSaved} />}
+    </LoadState>
+  )
+}
+
+function ContactForm({ initial, onCancel, onSaved }: { initial: string; onCancel: () => void; onSaved: (phone: string) => void }) {
+  const form = useForm<ContactValues>({ admin_phone: initial ? formatPhone(initial) : '' }, validateContact)
+  const [saving, setSaving] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // El campo aparece después de cargar el valor actual, cuando el diálogo ya se abrió.
+  useEffect(() => inputRef.current?.focus(), [])
+
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!form.check()) return
+    setSaving(true)
+    try {
+      const saved = await setWhatsAppContact(form.values.admin_phone.trim())
+      onSaved(saved.admin_phone)
+    } catch (failure) {
+      setSaving(false)
+      form.setServerErrors(
+        failure instanceof ApiError && Object.keys(failure.fieldErrors).length
+          ? failure.fieldErrors
+          : { [FORM_ERRORS]: ['No se pudo guardar el contacto. Inténtalo de nuevo.'] },
+      )
+    }
+  }
+
+  return (
+    <form className={formStyles.form} noValidate onSubmit={onSubmit} aria-label="Avisos por WhatsApp">
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, ['admin_phone'], () => 'admin-phone')} />
+      <Field
+        id="admin-phone"
+        name="admin_phone"
+        label="Celular de contacto"
+        hint="Los clientes que escriban al número de avisos recibirán este número para hablar contigo. Déjalo vacío para no responderles."
+        error={form.error('admin_phone')}
+      >
+        {(control) => (
+          <input
+            {...control}
+            type="tel"
+            autoComplete="tel"
+            ref={inputRef}
+            value={form.values.admin_phone}
+            onChange={(event) => form.setValue('admin_phone', event.target.value)}
+            onBlur={() => form.blur('admin_phone')}
+          />
+        )}
+      </Field>
+      <div className={formStyles.actions}>
+        <Button type="submit" busy={saving} busyLabel="Guardando…">
+          <FloppyDisk aria-hidden="true" />
+          Guardar contacto
         </Button>
         <Button variant="ghost" onClick={onCancel}>
           Cancelar
