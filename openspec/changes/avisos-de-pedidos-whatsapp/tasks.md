@@ -92,7 +92,7 @@
 
 ## 8. Verificación integrada
 
-- [ ] 8.1 Correr los chequeos locales de la sección "Integración continua" del README: pytest, `tsc -b`, oxlint, Vitest, `scripts/validate-openspec.sh` y la construcción de las imágenes de producción. Verificar que todos pasen
+- [x] 8.1 Correr los chequeos locales de la sección "Integración continua" del README: pytest, `tsc -b`, oxlint, Vitest, `scripts/validate-openspec.sh` y la construcción de las imágenes de producción. Verificar que todos pasen
 - [ ] 8.2 Prueba de punta a punta en local con el número de prueba de Meta, según la decisión 10:
   - credenciales de prueba solo en el `.env` local;
   - webhook con *override* por número hacia Tailscale Funnel;
