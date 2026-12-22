@@ -159,7 +159,7 @@ Sin contacto configurado no se encola nada, pero el mensaje entrante igual se gu
 
 La API sigue el patrón de `settings/delivery-fee/`:
 - `GET` y `PUT /api/settings/whatsapp-contact/`;
-- `GET /api/orders/<id>/notifications/`, o los avisos incluidos en el detalle del pedido (se decide en las tareas, siguiendo cómo se cargan hoy los eventos).
+- `GET /api/orders/<id>/notifications/`, servido por la app `whatsapp`. No se incluye en el detalle del pedido para no acoplar el serializador de `orders` a WhatsApp, y para que un error en los avisos no rompa el detalle.
 
 Todo protegido igual que el resto de la API.
 
