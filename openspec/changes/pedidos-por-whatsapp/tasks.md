@@ -4,7 +4,7 @@
 
 - [x] 1.1 Acordar con el usuario la verificación del negocio en Meta. Verificar que el estado quede anotado en el diseño. El usuario la dejó para después (29 de diciembre de 2026) y no bloquea los grupos 2 a 7
 - [x] 1.2 Crear la rama `claude/project-thread-h9j5p8` desde `develop`. Verificar con `git branch --show-current`
-- [ ] 1.3 Implementar `whatsapp/order_flows.py` y `manage.py whatsapp_flows` con los dos formularios (decisiones 2 y 3). Verificar con pruebas de que los archivos generados coinciden con el código, y de los límites de Meta: 50 componentes por pantalla, etiquetas de 20 caracteres y títulos de opción de 30
+- [x] 1.3 Implementar `whatsapp/order_flows.py` y `manage.py whatsapp_flows` con los dos formularios (decisiones 2 y 3). Verificar con pruebas de que los archivos generados coinciden con el código, y de los límites de Meta: 50 componentes por pantalla, etiquetas de 20 caracteres y títulos de opción de 30
 - [ ] 1.4 Crear ambos borradores en el Builder de Meta, con ayuda del usuario. Verificar que no marque errores, que la vista previa muestre los valores iniciales y oculte los productos sobrantes, y si exige una clave pública. Anotar en el diseño lo que se corrija
 
 ## 2. Pedidos y clientes
@@ -20,26 +20,26 @@
 
 ## 3. Mensajes interactivos
 
-- [ ] 3.1 Agregar los tipos nuevos y el campo `interactive` de `OutgoingMessage`, `InboundMessage.data` y el modelo `OrderForm`, con sus restricciones y migración (decisiones 4 y 8). Verificar con pruebas que la base rechaza combinaciones inválidas
-- [ ] 3.2 Agregar `send_interactive` a los dos emisores y extender `deliver`, con la respuesta de texto si Meta rechaza el formulario. Verificar con pruebas del cuerpo exacto para Meta, del orden con los avisos del mismo pedido, de los reintentos y de que la respuesta de reemplazo sale una sola vez
+- [x] 3.1 Agregar los tipos nuevos y el campo `interactive` de `OutgoingMessage`, `InboundMessage.data` y el modelo `OrderForm`, con sus restricciones y migración (decisiones 4 y 8). Verificar con pruebas que la base rechaza combinaciones inválidas
+- [x] 3.2 Agregar `send_interactive` a los dos emisores y extender `deliver`, con la respuesta de texto si Meta rechaza el formulario. Verificar con pruebas del cuerpo exacto para Meta, del orden con los avisos del mismo pedido, de los reintentos y de que la respuesta de reemplazo sale una sola vez
 - [ ] 3.3 Agregar las variables de la decisión 10. Verificar con pruebas de `cloud` sin identificadores, `cloud` completo y `fake`, y documentarlas en el README, `.env.example` y `.env.prod.example`
 
 ## 4. Pedido desde el formulario
 
-- [ ] 4.1 Construir los datos del formulario nuevo y del de corrección (decisiones 3 y 4). Verificar con pruebas de más de 10 productos, productos desactivados, una franja distinta de las cuatro, una fecha pasada y el cambio de día en hora de Chile
-- [ ] 4.2 Agregar el formulario a la respuesta automática y la excepción del aviso de cargamento (decisión 9). Verificar con pruebas de cliente activo, desactivado, número nuevo y extranjero, sin productos, sin contacto configurado, y del límite de 24 horas antes y después de un aviso
-- [ ] 4.3 Procesar la respuesta del formulario en `whatsapp/ordering.py` (decisión 5) y encolar el resumen. Verificar con pruebas de:
+- [x] 4.1 Construir los datos del formulario nuevo y del de corrección (decisiones 3 y 4). Verificar con pruebas de más de 10 productos, productos desactivados, una franja distinta de las cuatro, una fecha pasada y el cambio de día en hora de Chile
+- [x] 4.2 Agregar el formulario a la respuesta automática y la excepción del aviso de cargamento (decisión 9). Verificar con pruebas de cliente activo, desactivado, número nuevo y extranjero, sin productos, sin contacto configurado, y del límite de 24 horas antes y después de un aviso
+- [x] 4.3 Procesar la respuesta del formulario en `whatsapp/ordering.py` (decisión 5) y encolar el resumen. Verificar con pruebas de:
   - cliente registrado, cliente nuevo con y sin avisos, y celular registrado entretanto;
   - evento repetido, formulario usado, vencido, de otro número y con token desconocido;
   - sin bolsas, cantidades no enteras o mayores que 999, fecha fuera de rango y producto desactivado;
   - el cuarto pedido pendiente;
   - un precio que cambió, con el resumen y el pedido con el mismo total
-- [ ] 4.4 Implementar el texto del resumen (decisión 8). Verificar con pruebas de uno y varios productos, con ajuste, y de un pedido que supera los 1.024 caracteres
+- [x] 4.4 Implementar el texto del resumen (decisión 8). Verificar con pruebas de uno y varios productos, con ajuste, y de un pedido que supera los 1.024 caracteres
 
 ## 5. Aceptación y corrección
 
-- [ ] 5.1 Procesar los botones del resumen (decisión 7). Verificar con pruebas de cada celda de la tabla, del toque repetido, de otro celular y de que no gastan el límite de la respuesta automática
-- [ ] 5.2 Procesar el formulario de corrección. Verificar con pruebas de cambio de bolsas, producto agregado y quitado, envío sin cambios, y pedido modificado, confirmado o cancelado entretanto
+- [x] 5.1 Procesar los botones del resumen (decisión 7). Verificar con pruebas de cada celda de la tabla, del toque repetido, de otro celular y de que no gastan el límite de la respuesta automática
+- [x] 5.2 Procesar el formulario de corrección. Verificar con pruebas de cambio de bolsas, producto agregado y quitado, envío sin cambios, y pedido modificado, confirmado o cancelado entretanto
 - [ ] 5.3 Agregar `form` y `tap` a `whatsapp_simulate` y documentarlos en el README. Verificar en local, con el worker y el emisor simulado: pedido de un cliente nuevo, corrección y aceptación
 
 ## 6. Interfaz

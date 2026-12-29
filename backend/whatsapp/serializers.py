@@ -8,7 +8,7 @@ from inventory.models import Shipment
 from products.models import Product
 
 from .audience import Filters
-from .models import BroadcastKind, DeliveryStatus, OutgoingMessage
+from .models import BroadcastKind, DeliveryStatus, MessageKind, OutgoingMessage
 
 INVALID_RANGE = "La fecha de inicio debe ser anterior o igual a la de término."
 
@@ -31,10 +31,26 @@ class ContactSerializer(serializers.Serializer):
 class NotificationSerializer(serializers.ModelSerializer):
     # SENDING es interno: para el administrador sigue pendiente.
     status = serializers.SerializerMethodField()
+    # Solo en un resumen: la versión del pedido que vio el cliente.
+    version = serializers.SerializerMethodField()
 
     class Meta:
         model = OutgoingMessage
-        fields = ["id", "to_status", "template", "status", "error_reason", "simulated", "created_at", "sent_at"]
+        fields = [
+            "id",
+            "kind",
+            "to_status",
+            "version",
+            "template",
+            "status",
+            "error_reason",
+            "simulated",
+            "created_at",
+            "sent_at",
+        ]
+
+    def get_version(self, message: OutgoingMessage) -> int | None:
+        return message.params.get("version") if message.kind == MessageKind.ORDER_SUMMARY else None
 
     def get_status(self, message: OutgoingMessage) -> str:
         return DeliveryStatus.PENDING if message.status == DeliveryStatus.SENDING else message.status

@@ -5,28 +5,26 @@
   retroceder.
 - `messages[]`: guarda el mensaje entrante una sola vez y, si es nuevo, encola la
   respuesta automática (a lo más una cada 24 horas por número). El toque de un
-  botón de suscripción o de baja cambia el consentimiento del cliente en vez de eso.
+  botón de suscripción o de baja cambia el consentimiento del cliente en vez de eso,
+  y un formulario de pedido o un botón de un resumen los procesa `ordering`.
 """
 
+import json
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
-from django.db import connection, transaction
+from django.db import transaction
 from django.utils import timezone
 
 from customers.models import Customer
 
+from . import ordering
+from .auto_reply import queue_auto_reply
 from .cloud_api import error_reason, masked
-from .models import AutoReplyThrottle, DeliveryStatus as D, InboundMessage, MessageKind, OutgoingMessage, WhatsAppSettings
+from .models import DeliveryStatus as D, InboundMessage, OutgoingMessage
 from .subscriptions import action_for, apply_button, withdraw_if_stopped
 
 logger = logging.getLogger(__name__)
-
-AUTO_REPLY_EVERY = timedelta(hours=24)
-AUTO_REPLY_TEXT = (
-    "Hola, este número solo envía avisos automáticos. "
-    "Para hacer un pedido o cualquier consulta, escríbenos aquí: https://wa.me/{number}"
-)
 
 # Estado de Meta -> estados desde los que se puede avanzar a él.
 ADVANCES = {
@@ -90,6 +88,20 @@ def _text_of(message: dict) -> str:
     return body.get("caption", "")
 
 
+def _form_data(message: dict) -> dict | None:
+    """Datos de la respuesta de un formulario, que Meta envía como un texto JSON."""
+    interactive = message.get("interactive")
+    if message.get("type") != "interactive" or not isinstance(interactive, dict):
+        return None
+    if interactive.get("type") != "nfm_reply":
+        return None
+    try:
+        data = json.loads((interactive.get("nfm_reply") or {}).get("response_json") or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def _sent_at(message: dict) -> datetime:
     try:
         return datetime.fromtimestamp(int(message["timestamp"]), tz=UTC)
@@ -112,6 +124,7 @@ def receive_message(message: dict) -> InboundMessage | None:
                 "customer": Customer.objects.filter(phone=phone).first(),
                 "type": (message.get("type") or "unknown")[:30],
                 "text": _text_of(message),
+                "data": _form_data(message),
                 "sent_at": _sent_at(message),
             },
         )
@@ -121,36 +134,9 @@ def receive_message(message: dict) -> InboundMessage | None:
         action = action_for(message)
         if action is not None:
             apply_button(inbound, action)
+        elif ordering.handle(inbound, message):
+            pass
         # Una reacción con emoji (p. ej., 👍 a un aviso) no se responde.
         elif inbound.type not in NO_REPLY_TYPES:
-            queue_auto_reply(phone)
+            queue_auto_reply(phone, inbound.customer)
     return inbound
-
-
-def queue_auto_reply(phone: str) -> OutgoingMessage | None:
-    """Encola la respuesta automática si hay contacto configurado y el número no
-    la recibió en las últimas 24 horas. El límite se reserva con un único
-    INSERT ... ON CONFLICT atómico: dos mensajes simultáneos no dan dos respuestas."""
-    contact = WhatsAppSettings.load().admin_phone
-    if not contact:
-        return None
-    now = timezone.now()
-    table = AutoReplyThrottle._meta.db_table
-    with connection.cursor() as cursor:
-        cursor.execute(
-            f"""
-            INSERT INTO {table} (phone, last_sent_at) VALUES (%s, %s)
-            ON CONFLICT (phone) DO UPDATE SET last_sent_at = EXCLUDED.last_sent_at
-            WHERE {table}.last_sent_at <= %s
-            RETURNING id
-            """,
-            [phone, now, now - AUTO_REPLY_EVERY],
-        )
-        reserved = cursor.fetchone() is not None
-    if not reserved:
-        return None
-    return OutgoingMessage.objects.create(
-        kind=MessageKind.AUTO_REPLY,
-        phone=phone,
-        text=AUTO_REPLY_TEXT.format(number=contact.removeprefix("+")),
-    )

@@ -35,11 +35,13 @@ class ContactView(APIView):
 
 
 class OrderNotificationsView(APIView):
-    """`/api/orders/<id>/notifications/`: avisos del pedido, del más reciente al más antiguo."""
+    """`/api/orders/<id>/notifications/`: avisos y resúmenes del pedido, del más reciente al más antiguo."""
 
     def get(self, request, pk: int):
         order = get_object_or_404(Order, pk=pk)
-        messages = order.whatsapp_messages.filter(kind=MessageKind.ORDER_STATUS).order_by("-created_at", "-id")
+        messages = order.whatsapp_messages.filter(
+            kind__in=(MessageKind.ORDER_STATUS, MessageKind.ORDER_SUMMARY)
+        ).order_by("-created_at", "-id")
         return Response(NotificationSerializer(messages, many=True).data)
 
 
