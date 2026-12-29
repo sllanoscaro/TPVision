@@ -56,7 +56,7 @@ Usar `ui-ux-pro-max` y `modern-web-guidance`, según la decisión 12.
 
 - [x] 7.1 Completar el README con el flujo, la publicación de los formularios, el encendido y la prueba de humo. Verificar siguiendo los pasos locales
 - [x] 7.2 Ejecutar todas las pruebas de backend y frontend, el linter, la compilación y `scripts/validate-openspec.sh`. Verificar que todo pase
-- [ ] 7.3 Integrar la rama en `develop` con `merge --no-ff`. Verificar que la CI de `develop` pase
+- [x] 7.3 Integrar la rama en `develop` con `merge --no-ff`. Verificar que la CI de `develop` pase
 
 ## Workflow follow-up
 
