@@ -93,12 +93,18 @@
 ## 8. Verificación integrada
 
 - [x] 8.1 Correr los chequeos locales de la sección "Integración continua" del README: pytest, `tsc -b`, oxlint, Vitest, `scripts/validate-openspec.sh` y la construcción de las imágenes de producción. Verificar que todos pasen
-- [ ] 8.2 Prueba de punta a punta en local con el número de prueba de Meta, según la decisión 10:
+- [x] 8.2 Prueba de punta a punta en local con el número de prueba de Meta, según la decisión 10:
   - credenciales de prueba solo en el `.env` local;
   - webhook con *override* por número hacia Tailscale Funnel;
   - un cliente de prueba con un celular autorizado.
 
   Verificar que confirmar, iniciar el reparto, entregar y cancelar otro pedido confirmado lleguen al celular, que el detalle muestre entregado y leído, y que la respuesta automática llegue una sola vez. Al terminar, volver a `WHATSAPP_SENDER=fake` y quitar el *override*
+
+  **Hecha en producción el 2026-12-28**, por decisión del usuario, en vez de en local con el número de prueba, que no tiene las plantillas. Se publicó el release `3707acd` y se usó el número del negocio con el celular del usuario:
+  - los avisos de confirmar, iniciar el reparto, entregar y cancelar llegaron y quedaron leídos en el registro;
+  - la respuesta automática llegó al primer mensaje y no se repitió con el segundo;
+  - `pedido_reprogramado` no se envió: está aprobada y sus variables coinciden con el código;
+  - después se borraron los datos de prueba.
 - [x] 8.3 Integrar en `develop` con `merge --no-ff` después de verificar, y borrar la rama local. Verificar que `git log --graph` muestre el merge y que la CI del push a `develop` pase
 
 ## Workflow follow-up
