@@ -22,7 +22,7 @@
 
 - [x] 3.1 Agregar los tipos nuevos y el campo `interactive` de `OutgoingMessage`, `InboundMessage.data` y el modelo `OrderForm`, con sus restricciones y migración (decisiones 4 y 8). Verificar con pruebas que la base rechaza combinaciones inválidas
 - [x] 3.2 Agregar `send_interactive` a los dos emisores y extender `deliver`, con la respuesta de texto si Meta rechaza el formulario. Verificar con pruebas del cuerpo exacto para Meta, del orden con los avisos del mismo pedido, de los reintentos y de que la respuesta de reemplazo sale una sola vez
-- [ ] 3.3 Agregar las variables de la decisión 10. Verificar con pruebas de `cloud` sin identificadores, `cloud` completo y `fake`, y documentarlas en el README, `.env.example` y `.env.prod.example`
+- [x] 3.3 Agregar las variables de la decisión 10. Verificar con pruebas de `cloud` sin identificadores, `cloud` completo y `fake`, y documentarlas en el README, `.env.example` y `.env.prod.example`
 
 ## 4. Pedido desde el formulario
 
@@ -40,7 +40,7 @@
 
 - [x] 5.1 Procesar los botones del resumen (decisión 7). Verificar con pruebas de cada celda de la tabla, del toque repetido, de otro celular y de que no gastan el límite de la respuesta automática
 - [x] 5.2 Procesar el formulario de corrección. Verificar con pruebas de cambio de bolsas, producto agregado y quitado, envío sin cambios, y pedido modificado, confirmado o cancelado entretanto
-- [ ] 5.3 Agregar `form` y `tap` a `whatsapp_simulate` y documentarlos en el README. Verificar en local, con el worker y el emisor simulado: pedido de un cliente nuevo, corrección y aceptación
+- [x] 5.3 Agregar `form` y `tap` a `whatsapp_simulate` y documentarlos en el README. Verificar en local, con el worker y el emisor simulado: pedido de un cliente nuevo, corrección y aceptación
 
 ## 6. Interfaz
 
@@ -50,12 +50,12 @@ Usar `ui-ux-pro-max` y `modern-web-guidance`, según la decisión 12.
 - [x] 6.2 Agregar al detalle el origen, la aceptación, la advertencia al confirmar, los eventos nuevos y los resúmenes en Avisos de WhatsApp. Verificar con pruebas de cada texto y de que se puede confirmar igual
 - [x] 6.3 Agregar a clientes la etiqueta, el filtro y el botón "Marcar como revisado". Verificar con pruebas, incluido el error de red
 - [x] 6.4 Agregar el endpoint del contador y mostrarlo en ambas barras del menú. Verificar con pruebas de API, también sin sesión, y de Vitest: sin pedidos, uno, varios, más de 99, actualización al confirmar y al volver a la pestaña, y error de red
-- [ ] 6.5 Verificar en el navegador con Playwright, a 375 px y en escritorio: un pedido simulado de un cliente nuevo, su corrección, la aceptación, una edición posterior, la confirmación y la revisión del cliente. Sin errores de consola, sin desplazamiento horizontal y usable solo con el teclado
+- [x] 6.5 Verificar en el navegador con Playwright, a 375 px y en escritorio: un pedido simulado de un cliente nuevo, su corrección, la aceptación, una edición posterior, la confirmación y la revisión del cliente. Sin errores de consola, sin desplazamiento horizontal y usable solo con el teclado
 
 ## 7. Cierre
 
-- [ ] 7.1 Completar el README con el flujo, la publicación de los formularios, el encendido y la prueba de humo. Verificar siguiendo los pasos locales
-- [ ] 7.2 Ejecutar todas las pruebas de backend y frontend, el linter, la compilación y `scripts/validate-openspec.sh`. Verificar que todo pase
+- [x] 7.1 Completar el README con el flujo, la publicación de los formularios, el encendido y la prueba de humo. Verificar siguiendo los pasos locales
+- [x] 7.2 Ejecutar todas las pruebas de backend y frontend, el linter, la compilación y `scripts/validate-openspec.sh`. Verificar que todo pase
 - [ ] 7.3 Integrar la rama en `develop` con `merge --no-ff`. Verificar que la CI de `develop` pase
 
 ## Workflow follow-up

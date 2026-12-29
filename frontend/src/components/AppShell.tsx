@@ -7,32 +7,28 @@ import { SECTIONS } from '../sections'
 import type { Section } from '../sections'
 import styles from './AppShell.module.css'
 
+const pendingText = (count: number) =>
+  count === 1 ? '1 pedido de WhatsApp pendiente' : `${count} pedidos de WhatsApp pendientes`
+
 function SectionLink({ section, className, pending }: { section: Section; className: string; pending: number }) {
   const SectionIcon = section.icon
+  const count = section.path === '/pedidos' ? pending : 0
   return (
-    <NavLink to={section.path} end={section.path === '/'} className={className}>
+    <NavLink
+      to={section.path}
+      end={section.path === '/'}
+      className={className}
+      // El número solo no dice qué cuenta: el enlace se anuncia completo.
+      aria-label={count > 0 ? `${section.label}, ${pendingText(count)}` : undefined}
+    >
       {({ isActive }) => (
         <>
           <SectionIcon weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
           <span>{section.label}</span>
-          {section.path === '/pedidos' && pending > 0 && <PendingBadge count={pending} />}
+          {count > 0 && <span className={styles.badge}>{count > 99 ? '99+' : count}</span>}
         </>
       )}
     </NavLink>
-  )
-}
-
-/** Se ve "3" y se anuncia "Pedidos, 3 pedidos de WhatsApp pendientes". */
-function PendingBadge({ count }: { count: number }) {
-  return (
-    <>
-      <span className={styles.badge} aria-hidden="true">
-        {count > 99 ? '99+' : count}
-      </span>
-      <span className="visually-hidden">
-        , {count === 1 ? '1 pedido de WhatsApp pendiente' : `${count} pedidos de WhatsApp pendientes`}
-      </span>
-    </>
   )
 }
 

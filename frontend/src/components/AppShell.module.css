@@ -117,6 +117,7 @@
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  white-space: nowrap;
 }
 
 /* --- Cerrar sesión: separado, a la derecha --------------------------------- */

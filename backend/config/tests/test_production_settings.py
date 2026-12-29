@@ -230,3 +230,20 @@ def test_produccion_no_registra_401_como_error():
 
     assert result.stdout.strip() in ("401", "403")
     assert "django.request" not in result.stderr
+
+
+# --- Formularios de pedido por WhatsApp ---------------------------------------------
+
+
+def test_el_modo_de_los_formularios_solo_admite_dos_valores():
+    show = "print(settings.WHATSAPP_FLOW_MODE)"
+    assert run_ok({}, show).stdout.strip() == "published"
+    assert run_ok({"WHATSAPP_FLOW_MODE": "Draft"}, show).stdout.strip() == "draft"
+    result = run({"WHATSAPP_FLOW_MODE": "borrador"}, show)
+    assert result.returncode != 0
+    assert "WHATSAPP_FLOW_MODE" in result.stderr
+
+
+def test_sin_los_formularios_la_aplicacion_arranca():
+    show = "print(repr(settings.WHATSAPP_ORDER_FLOW_ID + settings.WHATSAPP_NEW_CUSTOMER_FLOW_ID))"
+    assert run_ok({}, show).stdout.strip() == "''"

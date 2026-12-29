@@ -18,6 +18,7 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
 - **Pedidos:** líneas de productos con el precio del momento, cargo por despacho configurable y ajuste; estados Pendiente → Confirmado → En reparto → Entregado → Finalizado (más Cancelado y Reprogramado), pago independiente del estado, finalización automática al quedar entregado y pagado, e historial de cada cambio.
 - **Rutas:** origen de los despachos, precio del diésel y vehículos (capacidad y rendimiento); generación de la ruta de un día con los pedidos Confirmados, ordenados por franja y cercanía; sugerencia de vehículo según la carga; reordenar, quitar y agregar paradas; kilómetros y costo de combustible estimados; reparto con enlaces a Google Maps, marca de entregado o no entregado por parada, y al terminar, costo, cobrado y diferencia.
 - **Avisos por WhatsApp:** el cliente recibe un aviso al confirmarse, salir a reparto, entregarse, reprogramarse o cancelarse su pedido confirmado, y el detalle del pedido muestra si le llegó y si lo leyó. Quien escriba al número recibe el celular de contacto del negocio. Cuando llega un cargamento, se puede avisar a los clientes que aceptaron saberlo, e invitar a los demás a recibir esos avisos.
+- **Pedidos por WhatsApp:** quien escribe al número puede hacer su pedido en un formulario corto, recibe un resumen y lo acepta o lo corrige. El pedido queda Pendiente hasta que el administrador lo confirma, y el menú muestra cuántos hay por confirmar. Está programado, pero apagado en producción hasta publicar los formularios en Meta.
 - **Proyección:** cuántas bolsas se venderían en los próximos 30 días, con su rango, el desglose entre lo comprometido en pedidos y lo estimado según el historial, una explicación del criterio usado y la comparación con las bolsas en bodega (cuántas faltarían o sobrarían). El historial previo al sistema se carga una vez desde un CSV; después, las entregas registradas lo alimentan solas.
 
 ## Requisitos
@@ -310,7 +311,8 @@ API (app `whatsapp`, requiere sesión):
 | :------------ | :-- |
 | `GET /api/settings/whatsapp-contact/` | Celular de contacto de la respuesta automática (`admin_phone`, vacío si no hay) |
 | `PUT /api/settings/whatsapp-contact/` | Guardarlo: `admin_phone`, un celular chileno o vacío para desactivar la respuesta |
-| `GET /api/orders/<id>/notifications/` | Avisos del pedido, del más reciente al más antiguo |
+| `GET /api/orders/<id>/notifications/` | Avisos y resúmenes del pedido, del más reciente al más antiguo |
+| `GET /api/orders/whatsapp-pending/` | Cantidad de pedidos hechos por WhatsApp que siguen Pendientes (contador del menú) |
 
 ### Avisos de cargamento e invitación
 
@@ -335,6 +337,31 @@ La vista previa usa una copia de los textos, en `backend/whatsapp/broadcasts.py`
 | `GET /api/whatsapp/broadcasts/` | Envíos anteriores (`kind` y `shipment`), con su resultado y los fallidos |
 | `POST /api/whatsapp/broadcasts/` | Enviar a los clientes de `customers`. Los que ya no pueden recibirlo se omiten y se informan en `skipped` |
 
+### Pedidos por WhatsApp
+
+Usan dos formularios de [WhatsApp Flows](https://developers.facebook.com/docs/whatsapp/flows): uno para clientes registrados y otro, con nombre y dirección, para números nuevos.
+
+1. **Pedir.** La respuesta automática incluye el botón **Hacer un pedido**, salvo para clientes desactivados, números que no son celulares chilenos, o si no hay productos activos. El cliente indica las bolsas de cada producto (hasta 10 productos), la fecha (de mañana a 30 días) y la franja (09–12, 12–15, 15–18 o 18–21).
+2. **Revisar.** El pedido se crea Pendiente, sin reservar stock, y el cliente recibe el resumen con los botones **Es correcto** y **Corregir**. Corregir abre el formulario con sus datos y cambia el mismo pedido, solo mientras siga Pendiente.
+3. **Confirmar.** El administrador lo ve con la etiqueta **WhatsApp**, y sabe si el cliente aceptó el pedido tal como está. Puede confirmarlo aunque falte la aceptación.
+
+- Un número nuevo queda registrado como cliente **Por revisar** y con la ubicación pendiente. La marca se quita en su ficha, con **Marcar como revisado**.
+- Cada cliente puede tener hasta 3 pedidos de WhatsApp Pendientes. Cada formulario sirve una vez y vence a los 3 días.
+- Si un cliente contesta un aviso de cargamento, recibe el formulario aunque no hayan pasado 24 horas desde la última respuesta automática.
+- Si Meta rechaza un formulario, sale en su lugar un texto con el celular de contacto.
+
+#### Publicar los formularios
+
+Meta exige que el negocio esté verificado. Mientras falte alguno de los dos identificadores, los pedidos por WhatsApp quedan apagados y la respuesta automática es la de siempre.
+
+1. Los formularios están en `backend/whatsapp/flows/`. Se generan desde `backend/whatsapp/order_flows.py`; después de cambiarlo, ejecutar `docker compose exec backend uv run python manage.py whatsapp_flows`.
+2. En el administrador de WhatsApp, **Flows → Crear flow**, sin endpoint. Pegar `pedido.json` en uno y `pedido_cliente_nuevo.json` en otro, y comprobar en la vista previa que no hay errores.
+3. Publicarlos. Un formulario publicado no se puede editar: para cambiarlo se crea otro y se reemplaza su identificador.
+4. Poner los identificadores en `WHATSAPP_ORDER_FLOW_ID` y `WHATSAPP_NEW_CUSTOMER_FLOW_ID` del `.env` del servidor, y recrear `backend` y `worker`.
+5. Hacer la [prueba de humo](#prueba-de-humo-en-producción).
+
+Para apagarlos, vaciar los identificadores y recrear ambos servicios.
+
 ### Variables
 
 | Variable | Uso |
@@ -346,6 +373,9 @@ La vista previa usa una copia de los textos, en `backend/whatsapp/broadcasts.py`
 | `WHATSAPP_APP_SECRET` | Secreto de la app de Meta: verifica la firma del webhook |
 | `WHATSAPP_VERIFY_TOKEN` | Texto propio que se ingresa en Meta al configurar el webhook |
 | `WHATSAPP_GRAPH_VERSION` | Versión de la Graph API. Vacía, usa la fijada en `backend/config/settings.py` |
+| `WHATSAPP_ORDER_FLOW_ID` | Formulario de pedido para clientes registrados. Opcional: con `cloud`, sin este o el siguiente los pedidos por WhatsApp quedan apagados. Con `fake` están siempre activos |
+| `WHATSAPP_NEW_CUSTOMER_FLOW_ID` | Formulario de pedido para números nuevos |
+| `WHATSAPP_FLOW_MODE` | `published` (por defecto) o `draft`, para probar un formulario sin publicar |
 
 El token y el secreto nunca se muestran en los logs: los celulares aparecen enmascarados (`+5691234****`).
 
@@ -374,6 +404,19 @@ Para tocar el botón de una invitación o de un aviso de cargamento hace falta e
 ```bash
 docker compose exec backend uv run python manage.py shell -c "from whatsapp.models import OutgoingMessage as M; [print(m.customer, m.kind, m.wamid) for m in M.objects.filter(broadcast__isnull=False).order_by('-id')[:10]]"
 docker compose exec backend uv run python manage.py whatsapp_simulate button <wamid>
+```
+
+Un pedido completo, con el celular de contacto configurado y al menos un producto activo:
+
+```bash
+# El número escribe y recibe el formulario
+docker compose exec backend uv run python manage.py whatsapp_simulate message "9 1234 5678" "Hola"
+# Lo responde: bolsas por producto, en el orden del formulario. Los datos del cliente se usan si el número es nuevo
+docker compose exec backend uv run python manage.py whatsapp_simulate form "9 1234 5678" --bags 10 --window 18:00-21:00 --name "Luis Soto" --address "Los Aromos 45" --commune PLC --notices
+# Toca Corregir, cambia las bolsas y acepta
+docker compose exec backend uv run python manage.py whatsapp_simulate tap "9 1234 5678" correct
+docker compose exec backend uv run python manage.py whatsapp_simulate form "9 1234 5678" --bags 15
+docker compose exec backend uv run python manage.py whatsapp_simulate tap "9 1234 5678" accept
 ```
 
 El `worker` de desarrollo no se reinicia solo: si se detuvo (por ejemplo, porque arrancó antes de aplicar una migración), levantarlo con `docker compose up -d worker`.
@@ -423,6 +466,12 @@ Después de cada release que toque los avisos, con `WHATSAPP_SENDER=cloud`:
    - Enviarle la invitación y tocar **Quiero recibir avisos**: debe llegar la confirmación y la ficha debe mostrarlo suscrito desde WhatsApp.
    - Avisarle de un cargamento: el texto debe coincidir con la vista previa.
    - Tocar **No recibir más avisos**: debe llegar la confirmación y la ficha debe mostrar la baja.
+6. Con los formularios de pedido encendidos, y un celular propio:
+   - Escribir al número desde Android y desde iPhone: debe llegar el botón **Hacer un pedido** y abrirse el formulario.
+   - Enviar un pedido: debe llegar el resumen, y el pedido debe aparecer Pendiente y en el contador del menú.
+   - Tocar **Corregir**: el formulario debe abrirse con las bolsas, la fecha y la franja del pedido. Enviarlo con otra cantidad y comprobar el resumen nuevo.
+   - Tocar **Es correcto**: el detalle debe mostrar que el cliente aceptó.
+   - Cancelar el pedido y eliminar o desactivar el cliente de prueba.
 
 Si algo falla, el motivo aparece en la tarjeta de avisos del pedido y en `docker compose -f compose.prod.yaml logs worker`. Para dejar de enviar sin publicar otra versión, poner `WHATSAPP_SENDER=fake` en el `.env` del servidor y recrear `backend` y `worker`.
 
