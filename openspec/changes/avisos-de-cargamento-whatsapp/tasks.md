@@ -64,8 +64,8 @@ Usar `ui-ux-pro-max` y `modern-web-guidance`, según la decisión 10.
 ## 6. Documentación y cierre
 
 - [x] 6.1 Actualizar el README con las dos plantillas, el consentimiento, la simulación de botones y la prueba de humo. Verificar siguiendo sus pasos en local
-- [ ] 6.2 Ejecutar todas las pruebas de backend y frontend, el linter, la compilación y `scripts/validate-openspec.sh`. Verificar que todo pase, también en la CI de la rama
-- [ ] 6.3 Integrar la rama en `develop` con `merge --no-ff`. Verificar que la CI de `develop` pase
+- [x] 6.2 Ejecutar todas las pruebas de backend y frontend, el linter, la compilación y `scripts/validate-openspec.sh`. Verificar que todo pase, también en la CI de la rama
+- [x] 6.3 Integrar la rama en `develop` con `merge --no-ff`. Verificar que la CI de `develop` pase
 
 ## Workflow follow-up
 
