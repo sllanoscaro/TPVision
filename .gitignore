@@ -32,3 +32,6 @@ frontend/coverage/
 
 # Historial de ventas del negocio (CSV que se carga con import_sales_history)
 backend/data/
+
+# Archivos de intercambio de Vim
+*.swp

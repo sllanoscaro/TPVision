@@ -274,7 +274,7 @@ function CustomerForm({ customer }: { customer?: Customer }) {
 
   return (
     <form className={formStyles.form} noValidate onSubmit={onSubmit} aria-label={customer ? 'Datos del cliente' : 'Registrar cliente'}>
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, FIELDS, fieldId)} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, FIELDS, fieldId)} />
       <RequiredNote />
 
       <fieldset className={formStyles.fieldset}>

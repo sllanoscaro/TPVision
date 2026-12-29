@@ -102,7 +102,7 @@ export function ShipmentForm({
 
   return (
     <form className={formStyles.form} noValidate onSubmit={onSubmit} aria-label="Datos del cargamento">
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, order, fieldId)} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, order, fieldId)} />
       <RequiredNote />
       <Field id={fieldId('arrival_date')} name="arrival_date" label="Fecha de llegada" required error={error('arrival_date')}>
         {(control) => (

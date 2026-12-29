@@ -17,6 +17,7 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
 - **Inventario:** catálogo de productos (marca, peso por bolsa y precio) y control de stock en bolsas. Cada producto muestra cuántas bolsas hay en bodega, cuántas comprometen los pedidos Confirmados y Reprogramados, y cuántas quedan disponibles. El stock sube con los cargamentos, se corrige con ajustes por conteo y baja cuando un pedido sale a reparto. Confirmar un pedido sin stock suficiente avisa cuántas bolsas faltan y permite confirmar igual, y el historial del pedido lo registra.
 - **Pedidos:** líneas de productos con el precio del momento, cargo por despacho configurable y ajuste; estados Pendiente → Confirmado → En reparto → Entregado → Finalizado (más Cancelado y Reprogramado), pago independiente del estado, finalización automática al quedar entregado y pagado, e historial de cada cambio.
 - **Rutas:** origen de los despachos, precio del diésel y vehículos (capacidad y rendimiento); generación de la ruta de un día con los pedidos Confirmados, ordenados por franja y cercanía; sugerencia de vehículo según la carga; reordenar, quitar y agregar paradas; kilómetros y costo de combustible estimados; reparto con enlaces a Google Maps, marca de entregado o no entregado por parada, y al terminar, costo, cobrado y diferencia.
+- **Avisos por WhatsApp:** el cliente recibe un aviso al confirmarse, salir a reparto, entregarse, reprogramarse o cancelarse su pedido confirmado, y el detalle del pedido muestra si le llegó y si lo leyó. Quien escriba al número recibe el celular de contacto del negocio.
 - **Proyección:** cuántas bolsas se venderían en los próximos 30 días, con su rango, el desglose entre lo comprometido en pedidos y lo estimado según el historial, una explicación del criterio usado y la comparación con las bolsas en bodega (cuántas faltarían o sobrarían). El historial previo al sistema se carga una vez desde un CSV; después, las entregas registradas lo alimentan solas.
 
 ## Requisitos
@@ -40,6 +41,7 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
    - `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`: ver [Credenciales de Google](#credenciales-de-google).
    - `ALLOWED_EMAILS`: correos de Google con acceso, separados por coma. Si queda vacío, nadie puede ingresar.
    - `GOOGLE_MAPS_API_KEY` (opcional): ver [Google Maps](#google-maps). Sin ella el resto de la aplicación funciona, pero las direcciones quedan con ubicación pendiente y no se pueden generar rutas, porque el origen necesita estar ubicado.
+   - `WHATSAPP_APP_SECRET` y `WHATSAPP_VERIFY_TOKEN` (opcionales): cualquier valor aleatorio, para simular el webhook en local. Ver [Avisos por WhatsApp](#avisos-por-whatsapp).
 
 3. Levantar los servicios:
 
@@ -47,7 +49,7 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
    docker compose up --build
    ```
 
-   Se inician tres contenedores: `db` (PostgreSQL), `backend` (Django, que aplica las migraciones al arrancar) y `frontend` (Vite).
+   Se inician cuatro contenedores: `db` (PostgreSQL), `backend` (Django, que aplica las migraciones al arrancar), `worker` (envía los avisos de WhatsApp) y `frontend` (Vite).
 
 4. Abrir **http://localhost:5173**. Usar siempre `localhost`, no `127.0.0.1`: son orígenes distintos para el navegador y para Google.
 
@@ -70,7 +72,7 @@ docker compose exec backend uv run python manage.py <comando>
 
 ### Cómo se comunican las partes
 
-El navegador usa un único origen, `http://localhost:5173`. El servidor de Vite reenvía `/api`, `/_allauth` y `/accounts` a Django conservando el encabezado `Host`, por lo que la sesión (cookie `HttpOnly`) y la protección CSRF funcionan sin CORS, y Google devuelve al usuario a `http://localhost:5173/accounts/google/login/callback/`. El puerto de Django no se publica fuera de Docker.
+El navegador usa un único origen, `http://localhost:5173`. El servidor de Vite reenvía `/api`, `/_allauth`, `/accounts` y `/webhooks` a Django conservando el encabezado `Host`, por lo que la sesión (cookie `HttpOnly`) y la protección CSRF funcionan sin CORS, y Google devuelve al usuario a `http://localhost:5173/accounts/google/login/callback/`. El puerto de Django no se publica fuera de Docker.
 
 ## Credenciales de Google
 
@@ -274,21 +276,138 @@ API (app `forecast`, requiere sesión):
 | :------------ | :-- |
 | `GET /api/forecast/` | Ventana (`window`), `projection`, `range` (o `null`), `committed` (`bags`, `orders`), `estimate` (`bags`, `method`: `last_year` o `recent`, o `null`), el detalle de cada criterio (`last_year` con `growth_factor`, `recent`: bolsas estimadas, vendidas y período, o `null`) y `stock` (`in_warehouse`, `difference` = proyección − en bodega, `stale`) |
 
+## Avisos por WhatsApp
+
+Cuando un pedido cambia de estado, el cliente recibe un aviso por WhatsApp desde el número del negocio, con la [WhatsApp Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/) de Meta. Cada aviso usa una plantilla aprobada en Meta, en español (`es_CL`):
+
+| El pedido pasa a | Plantilla | Datos del aviso |
+| :--------------- | :-------- | :-------------- |
+| Confirmado | `pedido_confirmado` | nombre, bolsas, fecha y franja de entrega |
+| En reparto | `pedido_en_reparto` | nombre, bolsas y franja |
+| Entregado | `pedido_entregado` | nombre y bolsas |
+| Reprogramado | `pedido_reprogramado` | nombre y bolsas |
+| Cancelado, si estaba Confirmado | `pedido_cancelado` | nombre, bolsas y fecha |
+
+Registrar un pedido (Pendiente), cancelar uno Pendiente y finalizarlo no avisan.
+
+### Cómo funciona
+
+- **La cola.** El cambio de estado crea el aviso en la misma transacción (tabla `whatsapp_outgoingmessage`, que es a la vez la cola y el registro). Si el cambio se rechaza, no queda aviso. Si WhatsApp falla, el pedido no se ve afectado.
+- **El `worker`.** El servicio `worker` (`python manage.py whatsapp_worker`) revisa la cola cada 5 segundos y envía los avisos de cada pedido en orden.
+  - Ante un error transitorio de Meta o de la red, reintenta a 1 min, 5 min, 15 min, 1 h y 3 h (6 intentos en total).
+  - Un error permanente, o agotar los intentos, deja el aviso **fallido** con el motivo en español.
+  - Un aviso que quedó a medio enviar en una caída se marca fallido al volver: nunca se reenvía, para no llegar dos veces.
+- **El webhook.** Meta informa en `POST /webhooks/whatsapp/` el estado de cada aviso (enviado, entregado, leído o fallido) y los mensajes que llegan al número.
+  - Sin una firma `X-Hub-Signature-256` válida (con `WHATSAPP_APP_SECRET`), responde 403 y no procesa nada.
+  - Los eventos repetidos o desordenados no hacen retroceder un estado.
+  - Meta verifica la URL con un `GET` que debe traer `WHATSAPP_VERIFY_TOKEN`.
+- **Mensajes entrantes.** Se guardan, asociados al cliente si su celular está registrado. Se responden con un texto que invita a escribir al celular de contacto, como máximo una vez cada 24 horas por número. No se responden las reacciones con emoji, ni ningún mensaje si el contacto está vacío.
+- **En la aplicación.** El botón **[WhatsApp]** de Pedidos configura el celular de contacto. El detalle de cada pedido muestra la tarjeta **Avisos de WhatsApp**, con el estado de cada aviso y el motivo de los fallidos.
+
+API (app `whatsapp`, requiere sesión):
+
+| Método y ruta | Uso |
+| :------------ | :-- |
+| `GET /api/settings/whatsapp-contact/` | Celular de contacto de la respuesta automática (`admin_phone`, vacío si no hay) |
+| `PUT /api/settings/whatsapp-contact/` | Guardarlo: `admin_phone`, un celular chileno o vacío para desactivar la respuesta |
+| `GET /api/orders/<id>/notifications/` | Avisos del pedido, del más reciente al más antiguo |
+
+### Variables
+
+| Variable | Uso |
+| :------- | :-- |
+| `WHATSAPP_SENDER` | `fake` (por defecto) registra los avisos sin llamar a Meta. `cloud` envía de verdad y exige las cinco siguientes: si falta alguna, Django no arranca y el log dice cuál |
+| `WHATSAPP_ACCESS_TOKEN` | Token del usuario del sistema del portafolio de Meta. Al generarlo, elegir que no venza: si vence, todos los avisos fallan. El vencimiento se revisa en el [depurador de tokens](https://developers.facebook.com/tools/debug/accesstoken/) |
+| `WHATSAPP_PHONE_NUMBER_ID` | Identificador del número del negocio |
+| `WHATSAPP_BUSINESS_ACCOUNT_ID` | Identificador de la cuenta de WhatsApp Business |
+| `WHATSAPP_APP_SECRET` | Secreto de la app de Meta: verifica la firma del webhook |
+| `WHATSAPP_VERIFY_TOKEN` | Texto propio que se ingresa en Meta al configurar el webhook |
+| `WHATSAPP_GRAPH_VERSION` | Versión de la Graph API. Vacía, usa la fijada en `backend/config/settings.py` |
+
+El token y el secreto nunca se muestran en los logs: los celulares aparecen enmascarados (`+5691234****`).
+
+### En local, sin Meta
+
+Con `WHATSAPP_SENDER=fake`, el `worker` marca cada aviso como enviado y simulado sin salir del equipo; el detalle del pedido lo indica con "Envío simulado". Para ver lo que haría:
+
+```bash
+docker compose logs -f worker
+```
+
+`whatsapp_simulate` firma con `WHATSAPP_APP_SECRET` y envía al webhook local los eventos que enviaría Meta:
+
+```bash
+# Estado de entrega del último aviso del pedido 12 (o de un wamid)
+docker compose exec backend uv run python manage.py whatsapp_simulate status "#12" delivered
+docker compose exec backend uv run python manage.py whatsapp_simulate status "#12" read
+docker compose exec backend uv run python manage.py whatsapp_simulate status "#12" failed --code 131026
+
+# Mensaje de un celular al número del negocio (activa la respuesta automática)
+docker compose exec backend uv run python manage.py whatsapp_simulate message "9 1234 5678" "Hola"
+```
+
+El `worker` de desarrollo no se reinicia solo: si se detuvo (por ejemplo, porque arrancó antes de aplicar una migración), levantarlo con `docker compose up -d worker`.
+
+### Prueba de punta a punta con el número de prueba de Meta
+
+Sirve para probar los envíos reales sin el número del negocio. Usa solo celulares autorizados en el número de prueba, nunca los de clientes reales.
+
+1. En el `.env` local, poner `WHATSAPP_SENDER=cloud` y las credenciales del número de prueba (panel de la app de Meta, **WhatsApp → Configuración de la API**). Recrear con `docker compose up -d backend worker`.
+2. Publicar en internet solo la ruta del webhook con [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel), en el puerto 8443 (requiere la configuración de [Acceso remoto](#acceso-remoto-tailscale) y Funnel activado en la consola de Tailscale):
+
+   ```bash
+   sudo tailscale funnel --bg --https=8443 --set-path=/webhooks/whatsapp/ http://127.0.0.1:5173/webhooks/whatsapp/
+   ```
+
+   El resto de la aplicación sigue visible solo dentro de la red privada. Si Meta no acepta el puerto 8443, usar `--https=443`, sabiendo que así queda pública toda la aplicación local (con su ingreso por Google) mientras dure la prueba.
+3. Apuntar el webhook del número de prueba a esa URL con un [*override* por número](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/override/), que no toca el webhook de producción. Los valores se leen del `.env`, para que el token no quede en el historial de la terminal:
+
+   ```bash
+   envval() { sed -n "s/^$1=//p" .env; }
+   override() {
+     curl -X POST "https://graph.facebook.com/v26.0/$(envval WHATSAPP_PHONE_NUMBER_ID)" \
+       -H "Authorization: Bearer $(envval WHATSAPP_ACCESS_TOKEN)" -H "Content-Type: application/json" \
+       -d "{\"webhook_configuration\": {\"override_callback_uri\": \"$1\", \"verify_token\": \"$(envval WHATSAPP_VERIFY_TOKEN)\"}}"
+   }
+   override "https://$(envval REMOTE_HOST):8443/webhooks/whatsapp/"
+   ```
+
+   Meta exige que la app esté [suscrita a la cuenta de WhatsApp Business](#webhook-de-whatsapp-en-meta) antes de aplicar el *override*.
+
+4. Crear un cliente de prueba con un celular autorizado y recorrer un pedido: confirmar, iniciar el reparto y entregar; luego cancelar otro pedido confirmado. Los avisos deben llegar al celular y el detalle debe mostrarlos entregados y leídos. Escribir al número de prueba: la respuesta automática debe llegar una sola vez.
+5. Al terminar, volver a `WHATSAPP_SENDER=fake` (y recrear `backend` y `worker`), quitar el *override* con `override ""` (en la misma terminal) y cerrar el Funnel:
+
+   ```bash
+   sudo tailscale funnel --https=8443 --set-path=/webhooks/whatsapp/ off
+   ```
+
+### Prueba de humo en producción
+
+Después de cada release que toque los avisos, con `WHATSAPP_SENDER=cloud`:
+
+1. En el panel de la app de Meta, **WhatsApp → Configuración**, comprobar que el webhook apunta a `https://tpvision.duckdns.org/webhooks/whatsapp/` y que el campo `messages` está suscrito.
+2. Confirmar un pedido de un cliente de prueba con un celular propio: el aviso debe llegar y el detalle debe mostrarlo entregado y leído.
+3. Escribir al número del negocio: debe llegar la respuesta automática, y no repetirse antes de 24 horas.
+4. Cancelar el pedido de prueba: debe llegar el aviso de cancelación.
+
+Si algo falla, el motivo aparece en la tarjeta de avisos del pedido y en `docker compose -f compose.prod.yaml logs worker`. Para dejar de enviar sin publicar otra versión, poner `WHATSAPP_SENDER=fake` en el `.env` del servidor y recrear `backend` y `worker`.
+
 ## Producción
 
 La aplicación de producción corre en una instancia de Compute Engine en GCP (e2-medium, Ubuntu 26.04, zona `southamerica-west1-b`, IP estática `34.176.208.88`), en **https://tpvision.duckdns.org**. El dominio es un subdominio gratuito de [DuckDNS](https://www.duckdns.org/) que apunta a esa IP; como la IP es estática, no necesita el actualizador de DuckDNS.
 
 ### Arquitectura
 
-`compose.prod.yaml` (proyecto `tpvision-prod`, separado del de desarrollo) levanta tres servicios:
+`compose.prod.yaml` (proyecto `tpvision-prod`, separado del de desarrollo) levanta cuatro servicios:
 
 | Servicio | Qué hace | Puertos publicados |
 | :------- | :------- | :----------------- |
-| `web` | Caddy: saca y renueva solo el certificado de Let's Encrypt, redirige HTTP a HTTPS, sirve el frontend compilado y reenvía `/api`, `/_allauth` y `/accounts` al backend (`deploy/caddy/Caddyfile`) | 80 y 443 |
+| `web` | Caddy: saca y renueva solo el certificado de Let's Encrypt, redirige HTTP a HTTPS, sirve el frontend compilado y reenvía `/api`, `/_allauth`, `/accounts` y `/webhooks` al backend (`deploy/caddy/Caddyfile`) | 80 y 443 |
 | `backend` | Django con Gunicorn (`backend/Dockerfile.prod`). Aplica las migraciones al arrancar | ninguno |
+| `worker` | Envía los avisos de WhatsApp (`python manage.py whatsapp_worker`), con la misma imagen que `backend`. Arranca cuando `backend` está sano, es decir, con las migraciones ya aplicadas | ninguno |
 | `db` | PostgreSQL 19, con los datos en el volumen `tpvision-prod_db-data` | ninguno |
 
-- Los tres se reinician solos (`restart: unless-stopped`) y tienen healthcheck. El servicio `docker` arranca con el servidor, así que todo vuelve tras un reinicio.
+- Los cuatro se reinician solos (`restart: unless-stopped`), y todos salvo `worker` tienen healthcheck. El servicio `docker` arranca con el servidor, así que todo vuelve tras un reinicio.
 - `DJANGO_DEBUG` queda fijo en `false` en `compose.prod.yaml`. En ese modo, Django exige `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD` y `PUBLIC_HOST` (si falta alguna, no arranca y el log dice cuál), acepta solo `PUBLIC_HOST`, emite cookies `Secure` y registra los errores 500 en `docker compose logs`.
 - El firewall de GCP deja pasar solo 22, 80 y 443. La base de datos y Gunicorn no son alcanzables desde internet.
 - El código vive en `/opt/tpvision` (clon del repositorio por HTTPS) y los secretos en `/opt/tpvision/.env` (permisos `600`, fuera de git).
@@ -341,6 +460,7 @@ Completarlo según los comentarios de `.env.prod.example`:
 - `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`: las del cliente OAuth de siempre.
 - `GOOGLE_MAPS_API_KEY`: la key **de producción** (ver abajo), no la de desarrollo.
 - `ALLOWED_EMAILS`: los correos con acceso.
+- `WHATSAPP_*`: las del número del negocio, con `WHATSAPP_SENDER=cloud`. `WHATSAPP_VERIFY_TOKEN` es propio de producción y se genera en el servidor, por ejemplo con `openssl rand -base64 32 | tr -d '/+='`. Ver [Avisos por WhatsApp](#avisos-por-whatsapp).
 
 Editarlo con `nano .env`, para que los secretos no queden en el historial de la terminal.
 
@@ -349,12 +469,31 @@ Editarlo con `nano .env`, para que los secretos no queden en el historial de la 
 - **OAuth:** en el mismo cliente web de [Credenciales de Google](#credenciales-de-google), agregar el origen `https://tpvision.duckdns.org` y la URI de redireccionamiento `https://tpvision.duckdns.org/accounts/google/login/callback/` (con la barra final). Las de `localhost` y Tailscale se mantienen para desarrollar. Cada correo de `ALLOWED_EMAILS` debe estar también entre los usuarios de prueba.
 - **Maps:** producción usa una key propia, restringida a **Geocoding API** y **Routes API** y, en *Application restrictions*, a la IP `34.176.208.88`. La key de desarrollo queda aparte y sin restricción por IP, para no romper el entorno local. Las cuotas y el presupuesto del proyecto cubren a ambas.
 
+### Webhook de WhatsApp en Meta
+
+En el panel de la app de Meta, **WhatsApp → Configuración → Webhook**, con producción ya publicada:
+
+- URL de devolución de llamada: `https://tpvision.duckdns.org/webhooks/whatsapp/` (con la barra final).
+- Token de verificación: el mismo `WHATSAPP_VERIFY_TOKEN` del `.env` del servidor. Meta lo comprueba al guardar.
+- Suscribir el campo `messages`, que trae los estados de los avisos y los mensajes entrantes.
+- Suscribir la app a la cuenta de WhatsApp Business, una sola vez por cuenta. Sin esto, los avisos salen pero Meta no informa entregas ni mensajes entrantes. En la carpeta del `.env` que tiene las credenciales de esa cuenta:
+
+  ```bash
+  envval() { sed -n "s/^$1=//p" .env; }
+  curl -X POST "https://graph.facebook.com/v26.0/$(envval WHATSAPP_BUSINESS_ACCOUNT_ID)/subscribed_apps" \
+    -H "Authorization: Bearer $(envval WHATSAPP_ACCESS_TOKEN)"
+  ```
+
+  Con `GET` en la misma dirección (sin `-X POST`) se ven las apps suscritas.
+
+Luego hacer la [prueba de humo](#prueba-de-humo-en-producción).
+
 ### Primer despliegue
 
 ```bash
 cd /opt/tpvision
 docker compose -f compose.prod.yaml up -d --build
-docker compose -f compose.prod.yaml ps          # los tres deben quedar "healthy"
+docker compose -f compose.prod.yaml ps          # deben quedar "healthy", y worker "running"
 docker compose -f compose.prod.yaml logs web | grep "certificate obtained"
 ```
 
@@ -371,11 +510,12 @@ En `/opt/tpvision`:
 ```bash
 docker compose -f compose.prod.yaml ps                      # estado y salud
 docker compose -f compose.prod.yaml logs -f --tail 100 backend
+docker compose -f compose.prod.yaml logs -f --tail 100 worker  # avisos de WhatsApp
 docker compose -f compose.prod.yaml exec backend python manage.py <comando>
 docker compose -f compose.prod.yaml restart backend         # p. ej. tras editar .env
 ```
 
-Tras editar `.env`, recrear el servicio afectado para que lea los valores nuevos: `docker compose -f compose.prod.yaml up -d backend`.
+Tras editar `.env`, recrear los servicios afectados para que lean los valores nuevos: `docker compose -f compose.prod.yaml up -d backend worker`.
 
 ### Publicar una versión
 
@@ -392,7 +532,7 @@ El script:
 1. se niega a seguir si hay cambios sin commit en `/opt/tpvision`;
 2. hace un respaldo previo y aborta si falla;
 3. trae el código (`git fetch`) y se ubica en el commit pedido (`checkout --detach`);
-4. reconstruye y levanta (`up -d --build --wait`), lo que aplica las migraciones al arrancar el backend, y espera hasta 5 minutos (`WAIT_TIMEOUT`, en segundos) a que los tres servicios queden sanos;
+4. reconstruye y levanta (`up -d --build --wait`), lo que aplica las migraciones al arrancar el backend, y espera hasta 5 minutos (`WAIT_TIMEOUT`, en segundos) a que los servicios queden sanos (o, el `worker`, corriendo);
 5. recarga Caddy, por si cambió `deploy/caddy/Caddyfile`: la carpeta se monta en el contenedor y un cambio en ella no provoca que se recree `web`.
 
 Si alguno no queda sano, muestra el estado, los últimos logs de cada servicio y los dos comandos para volver: `deploy/publish.sh <commit anterior>` y, si la versión fallida aplicó migraciones que no se pueden revertir, `deploy/restore.sh <respaldo del paso 2>`.
@@ -465,7 +605,9 @@ rm /tmp/historial.csv
 | `main` | Producción: solo recibe releases desde `develop` y `hotfix/*`, siempre con merge `--no-ff` | https://tpvision.duckdns.org |
 | `hotfix/<tema>` | Arreglo urgente de producción. Sale de `main` y vuelve a `main` y a `develop` | Local, luego producción |
 
-- El release (`develop` → `main`) lo decide el administrador del proyecto. Después se publica a mano en el servidor con `deploy/publish.sh`.
+- Antes del merge de una feature a `develop`, corre en local los chequeos de la CI (ver "Integración continua"): la CI no corre en `feature/*` y recién verifica el push a `develop`.
+- El release (`develop` → `main`) lo decide el administrador del proyecto. Conviene hacerlo con la CI de `develop` en verde. Después se publica a mano en el servidor con `deploy/publish.sh`.
+- **Protección de ramas (opcional):** en GitHub, **Settings** → **Rules** → **Rulesets**, se puede exigir que pasen los chequeos `backend`, `frontend`, `openspec`, `imagenes (backend)` e `imagenes (frontend)` antes de actualizar `develop` y `main`. Ojo: con la regla activa, GitHub rechaza un push directo cuyo commit no tenga ya los chequeos en verde, como un merge local recién hecho. Habría que integrar por pull request o darse permiso de saltar la regla, lo que cambia el flujo actual.
 - Las ramas integradas se borran en local. Las remotas, a mano desde GitHub.
 - **WhatsApp (Meta):** en local, un emisor falso y webhooks simulados firmados (`X-Hub-Signature-256`) cubren la lógica sin llamar a Meta. Para probar de punta a punta en local se usa el número de prueba de Meta, con su webhook apuntando a `localhost` publicado con Tailscale Funnel mediante un override de webhook por número. El chip real solo se usa en producción, con una prueba de humo después de cada release.
 
@@ -480,18 +622,37 @@ docker compose exec backend uv run pytest
 # Frontend: Vitest + Testing Library
 docker compose exec frontend npm test
 
-# Verificar los artefactos de OpenSpec: todo (specs y changes activos), o un change en curso
-openspec validate --all --strict
+# Verificar los artefactos de OpenSpec: specs y changes que ya tienen specs (como la CI), o un change en curso
+scripts/validate-openspec.sh
 openspec validate <nombre-del-change> --strict
 ```
 
 El frontend también puede probarse y compilarse fuera de Docker, desde `frontend/`, con `npm install`, `npm test` y `npm run build`.
 
-### Prueba inestable conocida
+## Integración continua
 
-La prueba "iniciar el reparto pide confirmación y pasa la ruta a En curso" (`frontend/src/pages/routes/DraftRoute.test.tsx`) puede fallar de vez en cuando al correr la suite completa: se observó 1 falla en 10 corridas. Sola, siempre pasa, y no se pudo reproducir ni con 8 ejecuciones simultáneas del archivo. No depende de Google ni de otro servicio externo: usa un backend simulado.
+GitHub Actions verifica el proyecto con el workflow `.github/workflows/ci.yml`. Solo verifica: no usa secretos, no se conecta al servidor y no publica nada. La publicación en producción sigue siendo manual (ver "Publicar una versión").
 
-La causa probable es una condición de carrera. Con la máquina cargada, la prueba comprueba el título "En curso" justo después del aviso "Comenzó el reparto…", sin esperar, y el foco en "Avance del reparto" se mueve en el siguiente cuadro (`requestAnimationFrame`), con la espera de un segundo de Testing Library. Si falla, vuelve a correr la suite. Si se repite a menudo, la corrección es esperar el título con `waitFor` en la prueba.
+**Cuándo corre:**
+
+- en cada pull request hacia `develop` o `main`;
+- en cada push a `develop` o `main`;
+- a mano, desde la pestaña **Actions** de GitHub (**CI** → **Run workflow**). GitHub muestra ese botón solo cuando el workflow ya está en `main`, la rama por defecto.
+
+No corre en push a `feature/*`: las features se integran con un merge local, así que antes del merge a `develop` hay que correr en local los chequeos de abajo (ver "Ramas y entornos").
+
+**Chequeos:** cada uno aparece por separado en el commit o el pull request, y basta que falle uno para que la CI quede fallida.
+
+| Chequeo | Qué hace | Equivalente local |
+| :------ | :------- | :---------------- |
+| `backend` | `uv sync --locked`, que falla si `uv.lock` no coincide con `pyproject.toml`, y pytest contra PostgreSQL 19 | `docker compose exec backend uv lock --check` y `docker compose exec backend uv run pytest` |
+| `frontend` | Tipos (`tsc -b`, incluidas las pruebas), lint con oxlint y Vitest. El lint falla solo con errores; las advertencias quedan en el registro | `docker compose exec frontend npx tsc -b`, `docker compose exec frontend npm run lint` y `docker compose exec frontend npm test` |
+| `openspec` | `scripts/validate-openspec.sh` con el CLI `@fission-ai/openspec@2.3.0`: todas las specs vigentes y los changes en curso que ya tienen specs, en modo estricto. Los changes con solo la propuesta se omiten | `scripts/validate-openspec.sh` |
+| `imagenes (backend)` e `imagenes (frontend)` | Construye `backend/Dockerfile.prod` y `frontend/Dockerfile.prod`, sin publicarlas | `docker build -f backend/Dockerfile.prod backend` y `docker build -f frontend/Dockerfile.prod frontend`; las imágenes sin nombre que quedan se borran con `docker image prune` |
+
+**El resultado** se ve en el pull request, en el ícono junto a cada commit en GitHub o en la pestaña **Actions**. Con el CLI de GitHub: `gh run list` y `gh run view <id> --log-failed`.
+
+Si actualizas el CLI de OpenSpec en tu equipo, cambia también la versión en `ci.yml`, para que la CI valide igual que en local.
 
 ## Estructura
 
@@ -506,6 +667,7 @@ backend/
   orders/           Pedidos: modelos, reglas de estado (services.py), historial y API
   geo/              Google Maps: ubicación de direcciones, previsualización y caché de distancias
   dispatch/         Rutas: vehículos, configuración, generación, orden de paradas, costo y API
+  whatsapp/         Avisos por WhatsApp: cola, worker, cliente de Meta (cloud_api.py), webhook y API
   conftest.py       Datos y clientes de prueba compartidos por pytest
 frontend/src/
   auth/             Sesión del usuario y protección de las rutas
@@ -516,8 +678,8 @@ frontend/src/
   test/             Utilidades de prueba (backend simulado, datos de ejemplo)
 deploy/             Producción: Caddyfile, respaldos, restauración, publicación y timer de systemd
 openspec/           Especificaciones y changes de OpenSpec
-compose.yaml        Entorno local: servicios db, backend y frontend
-compose.prod.yaml   Producción: servicios web (Caddy), backend (Gunicorn) y db
+compose.yaml        Entorno local: servicios db, backend, worker y frontend
+compose.prod.yaml   Producción: servicios web (Caddy), backend (Gunicorn), worker y db
 .env.example        Variables de entorno locales documentadas (copiar a .env)
 .env.prod.example   Variables de producción documentadas (copiar a .env en el servidor)
 ```

@@ -172,7 +172,7 @@ function OriginForm({ settings, onSaved }: { settings: DispatchSettings; onSaved
       <p className={styles.muted}>
         Desde aquí sale el vehículo y aquí vuelve al terminar. Sin un origen ubicado no se pueden generar rutas.
       </p>
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, ORIGIN_FIELDS, originId)} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, ORIGIN_FIELDS, originId)} />
       <Field id={originId('address')} name="address" label="Dirección" required error={error('address')}>
         {(control) => (
           <input
@@ -251,7 +251,7 @@ function DieselForm({ settings, onSaved }: { settings: DispatchSettings; onSaved
       <h2 id="diesel-title" className={styles.blockTitle}>
         Precio del diésel
       </h2>
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, ['diesel_price'], (name) => `settings-${name}`)} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, ['diesel_price'], (name) => `settings-${name}`)} />
       <Field
         id="settings-diesel_price"
         name="diesel_price"

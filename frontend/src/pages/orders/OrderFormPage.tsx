@@ -451,7 +451,7 @@ function OrderForm({
   return (
     <>
     <form className={`${formStyles.form} ${styles.form}`} noValidate onSubmit={onSubmit} aria-label={order ? 'Editar pedido' : 'Nuevo pedido'}>
-      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.errors, order_, fieldId)} />
+      <ErrorSummary ref={form.summaryRef} items={summaryItems(form.summaryErrors, order_, fieldId)} />
       {notice && <p className={styles.notice}>{notice}</p>}
       <RequiredNote />
 

@@ -36,6 +36,7 @@ import { ordersListPath } from '../../lib/ordersList'
 import { useResource } from '../../lib/useResource'
 import listStyles from '../List.module.css'
 import styles from './OrderDetailPage.module.css'
+import { OrderNotifications } from './OrderNotifications'
 
 const STATUS_ICONS: Record<OrderStatus, Icon> = {
   PENDING: Clock,
@@ -363,6 +364,8 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
             ))}
           </ol>
         </section>
+
+        <OrderNotifications order={order} />
       </div>
 
       <ConfirmDialog
