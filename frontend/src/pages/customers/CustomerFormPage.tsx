@@ -1,5 +1,5 @@
-import { FloppyDisk, MapPin, Plus, Prohibit, Trash, UserCheck } from '@phosphor-icons/react'
-import { useCallback, useMemo, useState } from 'react'
+import { CheckCircle, ClipboardText, FloppyDisk, MapPin, Plus, Prohibit, Trash, UserCheck } from '@phosphor-icons/react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AddressPreview } from '../../components/AddressPreview'
@@ -145,6 +145,7 @@ const SOURCES: Record<ShipmentNotices['source'], string> = {
   ADMIN: 'desde esta ficha',
   WHATSAPP_BUTTON: 'desde WhatsApp',
   WHATSAPP_SETTINGS: 'desde los ajustes de WhatsApp',
+  WHATSAPP_FORM: 'al hacer un pedido por WhatsApp',
   '': '',
 }
 
@@ -180,6 +181,11 @@ function EditCustomerPage({ id }: { id: string }) {
           <>
             {data?.name ?? 'Cliente'}
             {data && !data.is_active && <Tag>Desactivado</Tag>}
+            {data?.needs_review && (
+              <Tag tone="info" icon={ClipboardText}>
+                Por revisar
+              </Tag>
+            )}
             {data?.location_status === 'PENDING' && (
               <Tag tone="warning" icon={MapPin}>
                 Ubicación pendiente
@@ -192,16 +198,71 @@ function EditCustomerPage({ id }: { id: string }) {
       <Flash resetKey={customer.data} />
       <LoadState resource={customer}>
         {(loaded) => (
-          <div className={styles.layout}>
-            <CustomerForm key={loaded.updated_at} customer={loaded} />
-            <aside className={styles.side} aria-label="Pedidos y estado del cliente">
-              <RecentOrders customer={loaded} />
-              <CustomerStatus customer={loaded} onChange={customer.setData} />
-            </aside>
-          </div>
+          <>
+            <ReviewNotice customer={loaded} onReviewed={customer.setData} />
+            <div className={styles.layout}>
+              <CustomerForm key={loaded.updated_at} customer={loaded} />
+              <aside className={styles.side} aria-label="Pedidos y estado del cliente">
+                <RecentOrders customer={loaded} />
+                <CustomerStatus customer={loaded} onChange={customer.setData} />
+              </aside>
+            </div>
+          </>
         )}
       </LoadState>
     </div>
+  )
+}
+
+/** Un cliente que se registró desde WhatsApp queda marcado hasta que el administrador revisa sus datos. */
+function ReviewNotice({ customer, onReviewed }: { customer: Customer; onReviewed: (customer: Customer) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  const [problem, setProblem] = useState('')
+  const result = useRef<HTMLParagraphElement>(null)
+
+  const review = async () => {
+    setBusy(true)
+    setProblem('')
+    try {
+      await updateCustomer(customer.id, { needs_review: false })
+      // Solo cambia la marca: lo que se esté escribiendo en el formulario se conserva.
+      onReviewed({ ...customer, needs_review: false })
+      setDone(true)
+      // El botón desaparece: el foco pasa al resultado.
+      requestAnimationFrame(() => result.current?.focus())
+    } catch (failure) {
+      setProblem(failure instanceof ApiError ? failure.message : 'No se pudo conectar con el servidor. Inténtalo de nuevo.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (done)
+    return (
+      <p ref={result} tabIndex={-1} role="status" className={styles.muted}>
+        {customer.name} quedó como revisado.
+      </p>
+    )
+  if (!customer.needs_review) return null
+  return (
+    <section className={styles.section} aria-labelledby="customer-review">
+      <h2 id="customer-review" className={styles.sectionTitle}>
+        Se registró por WhatsApp
+      </h2>
+      <p>Revisa sus datos. Si corriges algo, guarda también los cambios.</p>
+      {problem && (
+        <p role="alert" className={formStyles.error}>
+          {problem}
+        </p>
+      )}
+      <div className={formStyles.actions}>
+        <Button variant="secondary" busy={busy} busyLabel="Guardando…" onClick={review}>
+          <CheckCircle aria-hidden="true" />
+          Marcar como revisado
+        </Button>
+      </div>
+    </section>
   )
 }
 

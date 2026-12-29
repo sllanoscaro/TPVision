@@ -25,6 +25,7 @@ class ConsentSource(models.TextChoices):
     ADMIN = "ADMIN", "Ficha del cliente"
     WHATSAPP_BUTTON = "WHATSAPP_BUTTON", "Botón de WhatsApp"
     WHATSAPP_SETTINGS = "WHATSAPP_SETTINGS", "Ajustes de WhatsApp"
+    WHATSAPP_FORM = "WHATSAPP_FORM", "Formulario de WhatsApp"
 
 
 def window_is_valid(prefix: str) -> Q:
@@ -50,6 +51,8 @@ class Customer(Located):
     weekend_from = models.TimeField(null=True, blank=True)
     weekend_to = models.TimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    # Se registró solo desde WhatsApp y el administrador aún no revisa sus datos.
+    needs_review = models.BooleanField("por revisar", default=False, db_default=False)
     # Consentimiento vigente. Solo lo escribe `customers.consent`, que además
     # guarda el historial. `db_default`: la versión anterior de la app puede
     # seguir creando clientes si hay que volver atrás.

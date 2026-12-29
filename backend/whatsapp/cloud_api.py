@@ -47,7 +47,13 @@ PERMANENT_CODES = {
     368: "Meta restringió la cuenta de WhatsApp Business.",
     131008: "Meta rechazó el mensaje porque le falta un dato.",
     131009: "Meta rechazó uno de los datos del mensaje.",
+    132068: "Meta bloqueó el formulario de pedido.",
+    132069: "Meta limitó los envíos del formulario de pedido.",
+    139000: "Meta bloqueó el formulario de pedido por una revisión de integridad.",
 }
+
+# Rechazos de un mensaje con formulario que no afectan a un texto simple.
+FLOW_ERROR_CODES = {"100", "131008", "131009", "132068", "132069", "139000"}
 
 NETWORK_REASON = "No se pudo conectar con Meta."
 CREDENTIALS_REASON = PERMANENT_CODES[190]
@@ -116,6 +122,16 @@ def text_body(phone: str, text: str) -> dict:
     }
 
 
+def interactive_body(phone: str, text: str, interactive: dict) -> dict:
+    return {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": recipient(phone),
+        "type": "interactive",
+        "interactive": {"type": interactive["type"], "body": {"text": text}, "action": interactive["action"]},
+    }
+
+
 class CloudApiSender:
     simulated = False
 
@@ -124,6 +140,9 @@ class CloudApiSender:
 
     def send_text(self, phone: str, text: str) -> SendResult:
         return self._post(text_body(phone, text), "texto", phone)
+
+    def send_interactive(self, phone: str, text: str, interactive: dict) -> SendResult:
+        return self._post(interactive_body(phone, text, interactive), f"mensaje {interactive['type']}", phone)
 
     def _post(self, body: dict, what: str, phone: str) -> SendResult:
         url = (
@@ -191,6 +210,9 @@ class FakeSender:
 
     def send_text(self, phone: str, text: str) -> SendResult:
         return self._accept("texto", phone)
+
+    def send_interactive(self, phone: str, text: str, interactive: dict) -> SendResult:
+        return self._accept(f"mensaje {interactive['type']}", phone)
 
     @staticmethod
     def _accept(what: str, phone: str) -> SendResult:

@@ -16,6 +16,7 @@ export function makeCustomer(fields: Partial<Customer> = {}): Customer {
     weekend_from: null,
     weekend_to: null,
     is_active: true,
+    needs_review: false,
     latitude: '-38.735912',
     longitude: '-72.610123',
     formatted_address: 'Av. Alemania 0123, Temuco, Araucanía',
@@ -45,6 +46,9 @@ export function makeOrder(fields: Partial<OrderDetail> = {}): OrderDetail {
   const customer = makeCustomer()
   const order: OrderDetail = {
     id: 124,
+    source: 'ADMIN',
+    acceptance: 'NONE',
+    accepted_at: null,
     customer: {
       id: customer.id,
       name: customer.name,

@@ -206,6 +206,17 @@
   color: var(--color-warning);
 }
 
+.origin {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.origin svg {
+  color: var(--color-text-muted);
+}
+
+.origin svg,
 .warning svg {
   inline-size: 1.25rem;
   block-size: 1.25rem;

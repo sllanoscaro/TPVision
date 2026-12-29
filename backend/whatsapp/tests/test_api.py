@@ -71,7 +71,7 @@ def test_avisos_del_pedido_del_mas_reciente_al_mas_antiguo(api, make_order):
         ("CONFIRMED", "FAILED"),
     ]
     assert body[1]["error_reason"] == "El celular no puede recibir mensajes de WhatsApp."
-    assert set(body[0]) == {"id", "to_status", "template", "status", "error_reason", "simulated", "created_at", "sent_at"}
+    assert set(body[0]) == {"id", "kind", "version", "to_status", "template", "status", "error_reason", "simulated", "created_at", "sent_at"}
 
 
 def test_aviso_simulado_se_indica(api, make_order):

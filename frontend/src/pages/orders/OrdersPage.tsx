@@ -12,12 +12,12 @@ import { Flash } from '../../components/Flash'
 import formStyles from '../../components/Form.module.css'
 import { LoadState } from '../../components/LoadState'
 import { PageHeader } from '../../components/PageHeader'
-import { StatusBadge, Tag } from '../../components/StatusBadge'
+import { AcceptanceBadge, StatusBadge, Tag } from '../../components/StatusBadge'
 import { ApiError, FORM_ERRORS } from '../../lib/api'
 import type { FieldErrors } from '../../lib/api'
 import { communeLabel, formatPhone, isChileanMobile } from '../../lib/customers'
 import { formatCLP, formatInteger, formatShortDate, formatWindow, parseAmount } from '../../lib/format'
-import { getDeliveryFee, listOrders, ORDER_STATUSES, setDeliveryFee, STATUS_LABELS } from '../../lib/orders'
+import { getDeliveryFee, listOrders, ORDER_STATUSES, setDeliveryFee, STATUS_LABELS, visibleAcceptance } from '../../lib/orders'
 import type { Order, OrderStatus } from '../../lib/orders'
 import { listProducts } from '../../lib/products'
 import { summaryItems, useForm } from '../../lib/useForm'
@@ -29,7 +29,7 @@ import styles from './OrdersPage.module.css'
 
 /**
  * Filtros de la dirección:
- * `?estado=PENDING,CONFIRMED&desde=2026-12-01&hasta=2026-12-31&producto=3`.
+ * `?estado=PENDING,CONFIRMED&desde=2026-12-01&hasta=2026-12-31&producto=3&origen=whatsapp`.
  */
 function readFilters(params: URLSearchParams) {
   const status = (params.get('estado') ?? '')
@@ -41,6 +41,7 @@ function readFilters(params: URLSearchParams) {
     from: params.get('desde') ?? '',
     to: params.get('hasta') ?? '',
     product: /^\d+$/.test(product) ? product : '',
+    whatsapp: params.get('origen') === 'whatsapp',
   }
 }
 
@@ -52,7 +53,8 @@ export function OrdersPage() {
   const [contactOpen, setContactOpen] = useState(false)
   const search = params.toString()
   useEffect(() => rememberOrdersSearch(search), [search])
-  const filtered = filters.status.length > 0 || Boolean(filters.from) || Boolean(filters.to) || Boolean(filters.product)
+  const filtered =
+    filters.status.length > 0 || Boolean(filters.from) || Boolean(filters.to) || Boolean(filters.product) || filters.whatsapp
 
   const orders = useResource(
     () =>
@@ -61,6 +63,7 @@ export function OrdersPage() {
         from: filters.from || undefined,
         to: filters.to || undefined,
         product: filters.product ? Number(filters.product) : undefined,
+        source: filters.whatsapp ? 'whatsapp' : undefined,
       }),
     search,
   )
@@ -196,6 +199,14 @@ export function OrdersPage() {
             )}
           </select>
         </div>
+        <label className={formStyles.checkbox}>
+          <input
+            type="checkbox"
+            checked={filters.whatsapp}
+            onChange={(event) => update({ origen: event.target.checked ? 'whatsapp' : '' })}
+          />
+          Solo hechos por WhatsApp
+        </label>
       </search>
 
       <LoadState resource={orders}>
@@ -211,12 +222,12 @@ export function OrdersPage() {
                 icon={FunnelSimple}
                 title="No hay pedidos con estos filtros"
                 action={
-                  <Button variant="secondary" onClick={() => update({ estado: '', desde: '', hasta: '', producto: '' })}>
+                  <Button variant="secondary" onClick={() => update({ estado: '', desde: '', hasta: '', producto: '', origen: '' })}>
                     Quitar filtros
                   </Button>
                 }
               >
-                Prueba con otro estado, otro rango de fechas u otro producto.
+                Prueba con otro estado, otro rango de fechas u otro producto, o quita los filtros.
               </EmptyState>
             </>
           ) : (
@@ -286,43 +297,54 @@ function OrderTable({ orders }: { orders: Order[] }) {
           </tr>
         </thead>
         <tbody>
-          {orders.map((order) => (
-            <tr key={order.id} className={styles.row}>
-              <td className={styles.customer}>
-                <Link to={`/pedidos/${order.id}`} className={styles.link}>
-                  {order.customer.name}
-                </Link>
-                <span className={styles.number}>Pedido #{order.id}</span>
-              </td>
-              <td className={styles.delivery}>
-                <span className={styles.commune}>{communeLabel(order.commune)}</span>{' '}
-                {order.delivery_date ? (
-                  <span>
-                    {formatShortDate(order.delivery_date)}
-                    {order.window_from && order.window_to && `, ${formatWindow(order.window_from, order.window_to)}`}
-                  </span>
-                ) : (
-                  <span>Sin fecha</span>
-                )}
-              </td>
-              <td className={`${styles.bags} ${styles.end}`}>
-                {order.bags === 1 ? '1 bolsa' : `${formatInteger(order.bags)} bolsas`}
-              </td>
-              <td className={`${styles.total} ${styles.end}`}>
-                <span>{formatCLP(order.total)}</span>
-                {order.is_paid ? (
-                  <Tag tone="success" icon={Check}>
-                    Pagado
-                  </Tag>
-                ) : (
-                  <span className={styles.unpaid}>Sin pagar</span>
-                )}
-              </td>
-              <td className={styles.status}>
-                <StatusBadge status={order.status} />
-              </td>
-            </tr>
-          ))}
+          {orders.map((order) => {
+            const acceptance = visibleAcceptance(order)
+            return (
+              <tr key={order.id} className={styles.row}>
+                <td className={styles.customer}>
+                  <Link to={`/pedidos/${order.id}`} className={styles.link}>
+                    {order.customer.name}
+                  </Link>
+                  <span className={styles.number}>Pedido #{order.id}</span>
+                  {order.source === 'WHATSAPP' && (
+                    <Tag tone="info" icon={WhatsappLogo}>
+                      WhatsApp
+                    </Tag>
+                  )}
+                </td>
+                <td className={styles.delivery}>
+                  <span className={styles.commune}>{communeLabel(order.commune)}</span>{' '}
+                  {order.delivery_date ? (
+                    <span>
+                      {formatShortDate(order.delivery_date)}
+                      {order.window_from && order.window_to && `, ${formatWindow(order.window_from, order.window_to)}`}
+                    </span>
+                  ) : (
+                    <span>Sin fecha</span>
+                  )}
+                </td>
+                <td className={`${styles.bags} ${styles.end}`}>
+                  {order.bags === 1 ? '1 bolsa' : `${formatInteger(order.bags)} bolsas`}
+                </td>
+                <td className={`${styles.total} ${styles.end}`}>
+                  <span>{formatCLP(order.total)}</span>
+                  {order.is_paid ? (
+                    <Tag tone="success" icon={Check}>
+                      Pagado
+                    </Tag>
+                  ) : (
+                    <span className={styles.unpaid}>Sin pagar</span>
+                  )}
+                </td>
+                <td className={styles.status}>
+                  <div className={styles.badges}>
+                    <StatusBadge status={order.status} />
+                    {acceptance && <AcceptanceBadge acceptance={acceptance} />}
+                  </div>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </>

@@ -23,7 +23,7 @@ from geo import location as geo_location
 from inventory.stock import levels
 from products.models import Product
 
-from .models import DeliverySettings, Order, OrderEvent, OrderEventKind, OrderLine, OrderStatus
+from .models import DeliverySettings, Order, OrderEvent, OrderEventKind, OrderLine, OrderSource, OrderStatus
 from .signals import order_changed
 
 S = OrderStatus
@@ -280,6 +280,7 @@ def create_order(
     adjustment: int = 0,
     location_token: str | None = None,
     location_pending: bool = False,
+    source: str = OrderSource.ADMIN,
 ) -> Order:
     """Crea un pedido Pendiente.
 
@@ -323,6 +324,7 @@ def create_order(
             window_to=window_to,
             delivery_fee=delivery_fee,
             adjustment=adjustment,
+            source=source,
         )
         OrderLine.objects.bulk_create(
             OrderLine(
@@ -430,6 +432,9 @@ def update_order(
 
     En Confirmado y En reparto, las bolsas que suben por producto verifican el
     stock; `allow_shortage` acepta guardar con faltantes.
+
+    Cambiar las líneas o cualquier otro campo sube la versión del pedido: lo que
+    el cliente aceptó antes ya no es el pedido vigente. Corregir solo la ubicación no.
     """
     with transaction.atomic():
         order = _lock(order_id)
@@ -500,8 +505,12 @@ def update_order(
             saved |= set(location)
             if update_customer_address:
                 _copy_address_to_customer(order)
-        if saved:
-            order.save(update_fields=sorted(saved))
+        update_fields = sorted(saved)
+        if changed or lines_changed:
+            order.version += 1
+            update_fields.append("version")
+        if update_fields:
+            order.save(update_fields=update_fields)
         if lines_changed:
             added = _replace_lines(order, current, new_lines)
             if order.status == S.OUT_FOR_DELIVERY and added:
@@ -513,6 +522,75 @@ def update_order(
             _record_shortage(order, "edit", shortages)
         _emit(order, saved | ({"lines"} if lines_changed else set()))
     return order
+
+
+# --- Aceptación y corrección del cliente (WhatsApp) --------------------------
+
+
+def accept_by_customer(order_id: int, version: int) -> bool:
+    """El cliente aceptó el resumen de esa versión. Devuelve si es una aceptación nueva.
+
+    Solo vale la versión vigente de un pedido Pendiente o Confirmado, y no cambia su estado.
+    """
+    with transaction.atomic():
+        order = _lock(order_id)
+        if order.status not in (S.PENDING, S.CONFIRMED):
+            raise OrderConflict(f"El pedido está {status_label(order.status)}.", "not_open")
+        if version != order.version:
+            raise OrderConflict("El pedido cambió después de ese resumen.", "outdated")
+        if order.accepted_version == version:
+            return False
+        order.accepted_version = version
+        order.accepted_at = timezone.now()
+        order.save(update_fields=["accepted_version", "accepted_at"])
+        OrderEvent.objects.create(
+            order=order, kind=OrderEventKind.CUSTOMER_ACCEPTED, detail={"version": version}
+        )
+    return True
+
+
+def correct_by_customer(
+    order_id: int,
+    version: int,
+    *,
+    lines: list[LineInput],
+    delivery_date: date,
+    window_from: time,
+    window_to: time,
+) -> Order:
+    """El cliente corrigió su pedido Pendiente, visto en esa versión. Sin cambios, no
+    queda nada en el historial."""
+    with transaction.atomic():
+        order = _lock(order_id)
+        if order.status != S.PENDING:
+            raise OrderConflict(f"El pedido está {status_label(order.status)}.", "not_open")
+        if version != order.version:
+            raise OrderConflict("El pedido cambió después de ese resumen.", "outdated")
+        before = _customer_view(order)
+        order = update_order(
+            order_id,
+            {"lines": lines, "delivery_date": delivery_date, "window_from": window_from, "window_to": window_to},
+        )
+        if order.version != version:
+            OrderEvent.objects.create(
+                order=order,
+                kind=OrderEventKind.CUSTOMER_CORRECTED,
+                detail={"version": order.version, "before": before, "after": _customer_view(order)},
+            )
+    return order
+
+
+def _customer_view(order: Order) -> dict:
+    """Lo que el cliente puede corregir, para el historial."""
+    return {
+        "lines": [
+            {"product_id": line.product_id, "product": line.product.label, "quantity": line.quantity}
+            for line in OrderLine.objects.filter(order=order).select_related("product")
+        ],
+        "delivery_date": order.delivery_date and order.delivery_date.isoformat(),
+        "window_from": order.window_from and order.window_from.strftime("%H:%M"),
+        "window_to": order.window_to and order.window_to.strftime("%H:%M"),
+    }
 
 
 def _copy_address_to_customer(order: Order) -> None:

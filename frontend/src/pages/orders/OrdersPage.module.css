@@ -171,6 +171,12 @@
   justify-self: end;
 }
 
+.badges {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: end;
+}
+
 .delivery {
   grid-area: delivery;
   color: var(--color-text-muted);
@@ -277,6 +283,10 @@
 
   .status {
     text-align: start;
+  }
+
+  .badges {
+    justify-items: start;
   }
 }
 

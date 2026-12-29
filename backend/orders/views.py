@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services
-from .models import DeliverySettings, Order, OrderLine, OrderStatus
+from .models import DeliverySettings, Order, OrderLine, OrderSource, OrderStatus
 from .serializers import (
     DeliveryFeeSerializer,
     OrderDetailSerializer,
@@ -62,7 +62,8 @@ class OrderViewSet(
     """`/api/orders/`. Los pedidos no se eliminan (sin DELETE): se cancelan.
 
     Filtros de la lista: `?status=A,B`, `?from=AAAA-MM-DD`, `?to=AAAA-MM-DD`,
-    `?customer=<id>` y `?product=<id>`. Orden: fecha de entrega (sin fecha al final) y creación.
+    `?customer=<id>`, `?product=<id>` y `?source=whatsapp`.
+    Orden: fecha de entrega (sin fecha al final) y creación.
     """
 
     http_method_names = ["get", "post", "patch", "head", "options"]
@@ -93,6 +94,11 @@ class OrderViewSet(
             queryset = queryset.filter(
                 Exists(OrderLine.objects.filter(order=OuterRef("pk"), product_id=int(product)))
             )
+        source = params.get("source", "").strip()
+        if source == "whatsapp":
+            queryset = queryset.filter(source=OrderSource.WHATSAPP)
+        elif source:
+            raise ValidationError({"source": ["Origen desconocido: usa «whatsapp»."]})
         return queryset
 
     def handle_exception(self, exc):
@@ -128,6 +134,12 @@ class OrderViewSet(
         changes = {key: value for key, value in data.items() if key != "customer"}
         services.update_order(order.pk, changes, **options)
         return self.detail_response(order.pk)
+
+    @action(detail=False, methods=["get"], url_path="whatsapp-pending")
+    def whatsapp_pending(self, request):
+        """Pedidos hechos por WhatsApp sin confirmar: el contador del menú."""
+        count = Order.objects.filter(source=OrderSource.WHATSAPP, status=OrderStatus.PENDING).count()
+        return Response({"count": count})
 
     @action(detail=True, methods=["post"])
     def transition(self, request, pk=None):

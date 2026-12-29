@@ -54,6 +54,7 @@ class OrderSerializer(serializers.ModelSerializer):
     total = serializers.IntegerField(read_only=True)
     allowed_transitions = serializers.SerializerMethodField()
     editable_fields = serializers.SerializerMethodField()
+    acceptance = serializers.CharField(read_only=True)
 
     class Meta:
         model = Order
@@ -73,6 +74,9 @@ class OrderSerializer(serializers.ModelSerializer):
             "adjustment",
             "is_paid",
             "status",
+            "source",
+            "acceptance",
+            "accepted_at",
             "created_at",
             "delivered_at",
             "subtotal",

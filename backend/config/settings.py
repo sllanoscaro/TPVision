@@ -255,6 +255,14 @@ WHATSAPP_APP_SECRET = os.environ.get("WHATSAPP_APP_SECRET", "").strip()
 # Token que se ingresa en Meta al configurar la URL del webhook.
 WHATSAPP_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "").strip()
 WHATSAPP_GRAPH_VERSION = os.environ.get("WHATSAPP_GRAPH_VERSION", "").strip() or "v26.0"
+# Formularios de pedido publicados en Meta. Con "cloud", los pedidos por WhatsApp
+# quedan apagados mientras falte alguno; con "fake" están siempre activos.
+WHATSAPP_ORDER_FLOW_ID = os.environ.get("WHATSAPP_ORDER_FLOW_ID", "").strip()
+WHATSAPP_NEW_CUSTOMER_FLOW_ID = os.environ.get("WHATSAPP_NEW_CUSTOMER_FLOW_ID", "").strip()
+# "draft" envía un formulario aún sin publicar, solo para pruebas.
+WHATSAPP_FLOW_MODE = os.environ.get("WHATSAPP_FLOW_MODE", "").strip().lower() or "published"
+if WHATSAPP_FLOW_MODE not in ("published", "draft"):
+    raise ImproperlyConfigured('WHATSAPP_FLOW_MODE debe ser "published" o "draft".')
 
 # --- Django REST Framework ---------------------------------------------------
 REST_FRAMEWORK = {
