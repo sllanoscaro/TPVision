@@ -8,7 +8,9 @@ import { mockBackend, renderApp } from '../../test/renderApp'
 function notice(fields: Partial<OrderNotification>): OrderNotification {
   return {
     id: 1,
+    kind: 'ORDER_STATUS',
     to_status: 'CONFIRMED',
+    version: null,
     template: 'pedido_confirmado',
     status: 'PENDING',
     error_reason: '',
@@ -52,6 +54,13 @@ describe('avisos de WhatsApp en el detalle del pedido', () => {
     ])
     expect(within(items[0]).getByText('Entregado')).toBeVisible()
     expect(items[0].querySelector('time')).toHaveAttribute('datetime', '2026-12-23T13:10:00Z')
+  })
+
+  it('los resúmenes enviados al cliente indican su versión', async () => {
+    setup([notice({ id: 3, kind: 'ORDER_SUMMARY', to_status: '', template: '', version: 2, status: 'READ' })])
+    renderApp('/pedidos/124')
+
+    expect(await within(await card()).findByText('Resumen del pedido, versión 2')).toBeVisible()
   })
 
   it('un aviso fallido muestra su motivo', async () => {

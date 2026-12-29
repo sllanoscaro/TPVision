@@ -46,10 +46,10 @@
 
 Usar `ui-ux-pro-max` y `modern-web-guidance`, según la decisión 12.
 
-- [ ] 6.1 Agregar a la lista de pedidos el origen, la aceptación y el filtro. Verificar con pruebas de Vitest de los tres estados de aceptación, de que no aparecen en pedidos del administrador ni desde En reparto, y del filtro en la URL
-- [ ] 6.2 Agregar al detalle el origen, la aceptación, la advertencia al confirmar, los eventos nuevos y los resúmenes en Avisos de WhatsApp. Verificar con pruebas de cada texto y de que se puede confirmar igual
-- [ ] 6.3 Agregar a clientes la etiqueta, el filtro y el botón "Marcar como revisado". Verificar con pruebas, incluido el error de red
-- [ ] 6.4 Agregar el endpoint del contador y mostrarlo en ambas barras del menú. Verificar con pruebas de API, también sin sesión, y de Vitest: sin pedidos, uno, varios, más de 99, actualización al confirmar y al volver a la pestaña, y error de red
+- [x] 6.1 Agregar a la lista de pedidos el origen, la aceptación y el filtro. Verificar con pruebas de Vitest de los tres estados de aceptación, de que no aparecen en pedidos del administrador ni desde En reparto, y del filtro en la URL
+- [x] 6.2 Agregar al detalle el origen, la aceptación, la advertencia al confirmar, los eventos nuevos y los resúmenes en Avisos de WhatsApp. Verificar con pruebas de cada texto y de que se puede confirmar igual
+- [x] 6.3 Agregar a clientes la etiqueta, el filtro y el botón "Marcar como revisado". Verificar con pruebas, incluido el error de red
+- [x] 6.4 Agregar el endpoint del contador y mostrarlo en ambas barras del menú. Verificar con pruebas de API, también sin sesión, y de Vitest: sin pedidos, uno, varios, más de 99, actualización al confirmar y al volver a la pestaña, y error de red
 - [ ] 6.5 Verificar en el navegador con Playwright, a 375 px y en escritorio: un pedido simulado de un cliente nuevo, su corrección, la aceptación, una edición posterior, la confirmación y la revisión del cliente. Sin errores de consola, sin desplazamiento horizontal y usable solo con el teclado
 
 ## 7. Cierre
