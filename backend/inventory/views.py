@@ -32,7 +32,7 @@ class InventoryView(APIView):
 
 
 def _shipment(pk: int) -> Shipment:
-    return Shipment.objects.prefetch_related("lines__product").get(pk=pk)
+    return Shipment.objects.prefetch_related("lines__product", "broadcasts").get(pk=pk)
 
 
 def _adjustment(pk: int) -> StockAdjustment:
@@ -108,7 +108,7 @@ class MovementsView(InventoryView):
         limit = max(1, _page_param(request.query_params, "limit", DEFAULT_LIMIT, MAX_LIMIT))
         offset = _page_param(request.query_params, "offset", 0)
         window = offset + limit + 1
-        shipments = Shipment.objects.prefetch_related("lines__product").order_by(
+        shipments = Shipment.objects.prefetch_related("lines__product", "broadcasts").order_by(
             "-arrival_date", "-created_at", "-id"
         )[:window]
         adjustments = StockAdjustment.objects.select_related("product").order_by("-created_at", "-id")[:window]

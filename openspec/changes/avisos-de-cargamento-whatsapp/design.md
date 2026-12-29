@@ -101,7 +101,7 @@ Idioma `es_CL`, categoría marketing, variables con nombre. El usuario las crea 
 | Plantilla | Texto | Botón |
 |---|---|---|
 | `cargamento_disponible` | Hola {{nombre}}!, nos llegó un nuevo cargamento de pellets: {{productos}}. Si quieres hacer un pedido, responde este mensaje y te enviaremos nuestro contacto. | No recibir más avisos |
-| `invitacion_cargamentos` | Hola {{nombre}}!, ahora podemos avisarte por WhatsApp cuando nos llegue un cargamento de pellets. Si quieres recibir estos avisos, toca el botón. Podrás dejar de recibirlos cuando quieras. | Quiero recibir avisos de cargamento |
+| `invitacion_cargamentos` | Hola {{nombre}}!, ahora podemos avisarte por WhatsApp cuando nos llegue un cargamento de pellets. Si quieres recibir estos avisos, toca el botón. Podrás dejar de recibirlos cuando quieras. | Quiero recibir avisos |
 
 `productos` es la lista de productos del cargamento, sin cantidades: "Pellet Sur 15 kg y Pellet Andes 18 kg".
 

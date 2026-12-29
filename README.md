@@ -17,7 +17,7 @@ Plataforma de gestión de ventas, inventario y despachos para un negocio de vent
 - **Inventario:** catálogo de productos (marca, peso por bolsa y precio) y control de stock en bolsas. Cada producto muestra cuántas bolsas hay en bodega, cuántas comprometen los pedidos Confirmados y Reprogramados, y cuántas quedan disponibles. El stock sube con los cargamentos, se corrige con ajustes por conteo y baja cuando un pedido sale a reparto. Confirmar un pedido sin stock suficiente avisa cuántas bolsas faltan y permite confirmar igual, y el historial del pedido lo registra.
 - **Pedidos:** líneas de productos con el precio del momento, cargo por despacho configurable y ajuste; estados Pendiente → Confirmado → En reparto → Entregado → Finalizado (más Cancelado y Reprogramado), pago independiente del estado, finalización automática al quedar entregado y pagado, e historial de cada cambio.
 - **Rutas:** origen de los despachos, precio del diésel y vehículos (capacidad y rendimiento); generación de la ruta de un día con los pedidos Confirmados, ordenados por franja y cercanía; sugerencia de vehículo según la carga; reordenar, quitar y agregar paradas; kilómetros y costo de combustible estimados; reparto con enlaces a Google Maps, marca de entregado o no entregado por parada, y al terminar, costo, cobrado y diferencia.
-- **Avisos por WhatsApp:** el cliente recibe un aviso al confirmarse, salir a reparto, entregarse, reprogramarse o cancelarse su pedido confirmado, y el detalle del pedido muestra si le llegó y si lo leyó. Quien escriba al número recibe el celular de contacto del negocio.
+- **Avisos por WhatsApp:** el cliente recibe un aviso al confirmarse, salir a reparto, entregarse, reprogramarse o cancelarse su pedido confirmado, y el detalle del pedido muestra si le llegó y si lo leyó. Quien escriba al número recibe el celular de contacto del negocio. Cuando llega un cargamento, se puede avisar a los clientes que aceptaron saberlo, e invitar a los demás a recibir esos avisos.
 - **Proyección:** cuántas bolsas se venderían en los próximos 30 días, con su rango, el desglose entre lo comprometido en pedidos y lo estimado según el historial, una explicación del criterio usado y la comparación con las bolsas en bodega (cuántas faltarían o sobrarían). El historial previo al sistema se carga una vez desde un CSV; después, las entregas registradas lo alimentan solas.
 
 ## Requisitos
@@ -312,6 +312,29 @@ API (app `whatsapp`, requiere sesión):
 | `PUT /api/settings/whatsapp-contact/` | Guardarlo: `admin_phone`, un celular chileno o vacío para desactivar la respuesta |
 | `GET /api/orders/<id>/notifications/` | Avisos del pedido, del más reciente al más antiguo |
 
+### Avisos de cargamento e invitación
+
+Son dos envíos masivos que el administrador revisa y confirma. Usan plantillas de categoría **marketing**, en `es_CL`, con variables con nombre y un botón de respuesta rápida:
+
+| Envío | Plantilla | Variables | Botón |
+| :---- | :-------- | :-------- | :---- |
+| Aviso de un cargamento | `cargamento_disponible` | `nombre`, `productos` | No recibir más avisos |
+| Invitación a recibir avisos | `invitacion_cargamentos` | `nombre` | Quiero recibir avisos |
+
+La vista previa usa una copia de los textos, en `backend/whatsapp/broadcasts.py`. Si se cambia un texto o un botón en Meta, hay que cambiarlo también ahí.
+
+- **Consentimiento.** El aviso llega solo a los clientes activos que lo aceptaron. Cada cliente parte sin respuesta y cambia desde su ficha (casilla **Acepta avisos de cargamento**) o tocando el botón del mensaje. Quien se da de baja sigue recibiendo los avisos de sus pedidos. Cada cambio queda en `customers_shipmentnoticechange`, con su fecha y su medio.
+- **Enviar.** Tras registrar un cargamento, o desde Movimientos, **Avisar a los clientes** muestra el mensaje, los destinatarios y los filtros (comuna, producto comprado y fecha del último pedido). La invitación está en **Clientes → Invitar a recibir avisos** y llega solo a quienes no han respondido.
+- **Sin repetir.** Cada cliente recibe una vez el aviso de cada cargamento, y una sola invitación. Si el mensaje falló, se puede incluir en otro envío. Si Meta lo limitó (error 131049), hay que esperar 24 horas.
+- **Antes de salir de la cola** se revisa de nuevo: si el cliente se dio de baja o el cargamento se anuló, el mensaje no se envía y queda fallido con ese motivo.
+- **Costo y límites.** Meta cobra cada mensaje de marketing entregado y limita a cuántas personas se puede escribir en 24 horas según el nivel de la cuenta.
+
+| Método y ruta | Uso |
+| :------------ | :-- |
+| `GET /api/whatsapp/broadcasts/preview/` | Texto, destinatarios y excluidos por motivo. `kind` (`SHIPMENT` o `INVITATION`), `shipment`, y los filtros `commune`, `product`, `last_order_from` y `last_order_to` |
+| `GET /api/whatsapp/broadcasts/` | Envíos anteriores (`kind` y `shipment`), con su resultado y los fallidos |
+| `POST /api/whatsapp/broadcasts/` | Enviar a los clientes de `customers`. Los que ya no pueden recibirlo se omiten y se informan en `skipped` |
+
 ### Variables
 
 | Variable | Uso |
@@ -344,6 +367,13 @@ docker compose exec backend uv run python manage.py whatsapp_simulate status "#1
 
 # Mensaje de un celular al número del negocio (activa la respuesta automática)
 docker compose exec backend uv run python manage.py whatsapp_simulate message "9 1234 5678" "Hola"
+```
+
+Para tocar el botón de una invitación o de un aviso de cargamento hace falta el `wamid` del mensaje enviado. El primer comando muestra los últimos; el segundo toca el botón, y el cliente queda suscrito o dado de baja:
+
+```bash
+docker compose exec backend uv run python manage.py shell -c "from whatsapp.models import OutgoingMessage as M; [print(m.customer, m.kind, m.wamid) for m in M.objects.filter(broadcast__isnull=False).order_by('-id')[:10]]"
+docker compose exec backend uv run python manage.py whatsapp_simulate button <wamid>
 ```
 
 El `worker` de desarrollo no se reinicia solo: si se detuvo (por ejemplo, porque arrancó antes de aplicar una migración), levantarlo con `docker compose up -d worker`.
@@ -389,6 +419,10 @@ Después de cada release que toque los avisos, con `WHATSAPP_SENDER=cloud`:
 2. Confirmar un pedido de un cliente de prueba con un celular propio: el aviso debe llegar y el detalle debe mostrarlo entregado y leído.
 3. Escribir al número del negocio: debe llegar la respuesta automática, y no repetirse antes de 24 horas.
 4. Cancelar el pedido de prueba: debe llegar el aviso de cancelación.
+5. Si el release toca los envíos masivos, con las dos plantillas aprobadas y un cliente de prueba con celular propio, sin respuesta. Usar los filtros hasta que sea **el único destinatario** y comprobar el número en la confirmación, porque los demás son clientes reales:
+   - Enviarle la invitación y tocar **Quiero recibir avisos**: debe llegar la confirmación y la ficha debe mostrarlo suscrito desde WhatsApp.
+   - Avisarle de un cargamento: el texto debe coincidir con la vista previa.
+   - Tocar **No recibir más avisos**: debe llegar la confirmación y la ficha debe mostrar la baja.
 
 Si algo falla, el motivo aparece en la tarjeta de avisos del pedido y en `docker compose -f compose.prod.yaml logs worker`. Para dejar de enviar sin publicar otra versión, poner `WHATSAPP_SENDER=fake` en el `.env` del servidor y recrear `backend` y `worker`.
 

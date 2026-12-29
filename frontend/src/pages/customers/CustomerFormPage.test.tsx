@@ -275,3 +275,52 @@ describe('editar cliente', () => {
     expect(writes(backend).map((request) => request.method)).toEqual(['DELETE', 'PATCH'])
   })
 })
+
+describe('avisos de cargamento', () => {
+  const notices = (status: 'UNSET' | 'GRANTED' | 'WITHDRAWN', source: 'ADMIN' | 'WHATSAPP_BUTTON' | '' = '') => ({
+    status,
+    source,
+    changed_at: status === 'UNSET' ? null : '2026-12-20T15:00:00Z',
+  })
+  const open = (shipment_notices: ReturnType<typeof notices>) => {
+    const customer = makeCustomer({ shipment_notices })
+    const backend = mockBackend('authenticated', {
+      'GET /api/customers/1/': () => customer,
+      'PATCH /api/customers/1/': () => customer,
+      'GET /api/customers/': () => [customer],
+      'GET /api/orders/': () => [],
+    })
+    return { backend, ...renderApp('/clientes/1') }
+  }
+  const box = () => screen.findByRole('checkbox', { name: 'Acepta avisos de cargamento' })
+
+  it.each([
+    ['sin respuesta', notices('UNSET'), false, /Márcala solo si el cliente te dijo/],
+    ['que acepta', notices('GRANTED', 'ADMIN'), true, /Aceptó el 20 dic 2026 desde esta ficha\./],
+    ['dado de baja', notices('WITHDRAWN', 'WHATSAPP_BUTTON'), false, /Se dio de baja el 20 dic 2026 desde WhatsApp\. Vuelve a marcarla solo si te lo pidió\./],
+  ])('la casilla explica el estado de un cliente %s', async (_, state, checked, text) => {
+    open(state)
+    const checkbox = await box()
+    expect((checkbox as HTMLInputElement).checked).toBe(checked)
+    expect(checkbox).toHaveAccessibleDescription(text)
+  })
+
+  it('el dato viaja solo si cambió', async () => {
+    const { backend, user } = open(notices('UNSET'))
+    await box()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(writes(backend)).toHaveLength(1))
+    expect(writes(backend)[0].body).not.toHaveProperty('accepts_shipment_notices')
+  })
+
+  it.each([
+    ['suscribe', notices('UNSET'), true],
+    ['da de baja', notices('GRANTED', 'ADMIN'), false],
+  ])('%s al cliente desde la ficha', async (_, state, expected) => {
+    const { backend, user } = open(state)
+    await user.click(await box())
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(writes(backend)).toHaveLength(1))
+    expect(writes(backend)[0].body).toMatchObject({ accepts_shipment_notices: expected })
+  })
+})

@@ -1,5 +1,6 @@
 import { ClipboardText, Truck } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { EmptyState } from '../../components/EmptyState'
@@ -136,13 +137,21 @@ export function Movements({
                         )}
                       </div>
                       {movement.type === 'shipment' ? (
-                        <ul className={styles.movementLines}>
-                          {movement.lines.map((line) => (
-                            <li key={line.product_id}>
-                              {line.product}: +{bagsText(line.quantity)}
-                            </li>
-                          ))}
-                        </ul>
+                        <>
+                          <ul className={styles.movementLines}>
+                            {movement.lines.map((line) => (
+                              <li key={line.product_id}>
+                                {line.product}: +{bagsText(line.quantity)}
+                              </li>
+                            ))}
+                          </ul>
+                          {(!movement.voided_at || movement.has_notices) && (
+                            <Link className={styles.noticeLink} to={`/inventario/cargamentos/${movement.id}/aviso`}>
+                              {movement.voided_at ? 'Ver avisos enviados' : 'Avisar a los clientes'}{' '}
+                              <span className="visually-hidden">del cargamento del {formatShortDate(movement.date)}</span>
+                            </Link>
+                          )}
+                        </>
                       ) : (
                         <>
                           <p className={styles.movementLines}>

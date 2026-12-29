@@ -2,7 +2,8 @@ from rest_framework import serializers
 
 from geo.location import location_fields
 
-from .models import Customer
+from .consent import set_shipment_notices
+from .models import ConsentSource, Customer, ShipmentNotices
 from .normalization import InvalidMobileError, normalize_cl_mobile
 
 INVALID_PHONE = "El celular no es válido. Escribe un celular chileno, por ejemplo 9 1234 5678."
@@ -38,6 +39,10 @@ class CustomerSerializer(serializers.ModelSerializer):
     # confirmada (POST /api/geo/preview/) o guardarla con ubicación pendiente.
     location_token = serializers.CharField(required=False, allow_blank=True, write_only=True)
     location_pending = serializers.BooleanField(required=False, default=False, write_only=True)
+    shipment_notices = serializers.SerializerMethodField()
+    # Solo se envía si el administrador cambió la casilla: así, una ficha abierta
+    # hace rato no vuelve a suscribir a quien se dio de baja desde WhatsApp.
+    accepts_shipment_notices = serializers.BooleanField(required=False, write_only=True)
 
     class Meta:
         model = Customer
@@ -58,6 +63,8 @@ class CustomerSerializer(serializers.ModelSerializer):
             "location_status",
             "location_token",
             "location_pending",
+            "shipment_notices",
+            "accepts_shipment_notices",
             "created_at",
             "updated_at",
         ]
@@ -70,6 +77,36 @@ class CustomerSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_shipment_notices(self, customer: Customer) -> dict:
+        return {
+            "status": customer.shipment_notices,
+            "changed_at": customer.shipment_notices_at,
+            "source": customer.shipment_notices_source,
+        }
+
+    def create(self, validated_data):
+        accepts = validated_data.pop("accepts_shipment_notices", None)
+        customer = super().create(validated_data)
+        self._set_notices(customer, accepts)
+        return customer
+
+    def update(self, instance, validated_data):
+        accepts = validated_data.pop("accepts_shipment_notices", None)
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        # Solo lo que cambia: no pisa una baja que llegue por WhatsApp a la vez.
+        instance.save(update_fields=[*validated_data, "updated_at"])
+        self._set_notices(instance, accepts)
+        return instance
+
+    @staticmethod
+    def _set_notices(customer: Customer, accepts: bool | None) -> None:
+        if accepts:
+            set_shipment_notices(customer, ShipmentNotices.GRANTED, ConsentSource.ADMIN)
+        elif accepts is False and customer.shipment_notices != ShipmentNotices.UNSET:
+            # Sin respuesta ya significa que no recibe avisos: no es una baja.
+            set_shipment_notices(customer, ShipmentNotices.WITHDRAWN, ConsentSource.ADMIN)
 
     def validate_phone(self, value: str) -> str:
         try:

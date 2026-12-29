@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { AppShell } from './components/AppShell'
 import { LOGIN_PATH } from './lib/api'
+import { InvitationPage, ShipmentNoticePage } from './pages/broadcasts/BroadcastPage'
 import { CustomerFormPage } from './pages/customers/CustomerFormPage'
 import { CustomersPage } from './pages/customers/CustomersPage'
 import { HomePage } from './pages/HomePage'
@@ -36,8 +37,10 @@ export function App() {
         <Route path="pedidos/:id/editar" element={<OrderFormPage />} />
         <Route path="clientes" element={<CustomersPage />} />
         <Route path="clientes/nuevo" element={<CustomerFormPage />} />
+        <Route path="clientes/invitacion" element={<InvitationPage />} />
         <Route path="clientes/:id" element={<CustomerFormPage />} />
         <Route path="inventario" element={<InventoryPage />} />
+        <Route path="inventario/cargamentos/:id/aviso" element={<ShipmentNoticePage />} />
         <Route path="rutas" element={<RoutesPage />} />
         <Route path="rutas/configuracion" element={<RouteSettingsPage />} />
         <Route path="rutas/:fecha" element={<RouteDetailPage />} />

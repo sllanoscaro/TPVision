@@ -4,7 +4,8 @@
 - `statuses[]`: avanza el estado de entrega del mensaje con ese `wamid`, sin
   retroceder.
 - `messages[]`: guarda el mensaje entrante una sola vez y, si es nuevo, encola la
-  respuesta automática (a lo más una cada 24 horas por número).
+  respuesta automática (a lo más una cada 24 horas por número). El toque de un
+  botón de suscripción o de baja cambia el consentimiento del cliente en vez de eso.
 """
 
 import logging
@@ -17,12 +18,13 @@ from customers.models import Customer
 
 from .cloud_api import error_reason, masked
 from .models import AutoReplyThrottle, DeliveryStatus as D, InboundMessage, MessageKind, OutgoingMessage, WhatsAppSettings
+from .subscriptions import action_for, apply_button, withdraw_if_stopped
 
 logger = logging.getLogger(__name__)
 
 AUTO_REPLY_EVERY = timedelta(hours=24)
 AUTO_REPLY_TEXT = (
-    "Hola, este número solo envía avisos automáticos de tus pedidos de pellets. "
+    "Hola, este número solo envía avisos automáticos. "
     "Para hacer un pedido o cualquier consulta, escríbenos aquí: https://wa.me/{number}"
 )
 
@@ -61,7 +63,11 @@ def apply_status(status: dict) -> bool:
         details = (error.get("error_data") or {}).get("details") or error.get("message") or ""
         fields["error_code"] = str(code or "")
         fields["error_reason"] = error_reason(code, details)[1] if code else "Meta no pudo entregar el mensaje."
-    return bool(OutgoingMessage.objects.filter(wamid=wamid, status__in=allowed_from).update(**fields))
+    with transaction.atomic():
+        changed = bool(OutgoingMessage.objects.filter(wamid=wamid, status__in=allowed_from).update(**fields))
+        if changed and new_status == D.FAILED:
+            withdraw_if_stopped(OutgoingMessage.objects.select_related("customer").get(wamid=wamid))
+    return changed
 
 
 # Tipos de mensaje entrante que no reciben la respuesta automática.
@@ -112,8 +118,11 @@ def receive_message(message: dict) -> InboundMessage | None:
         if not created:
             return None
         logger.info("WhatsApp: mensaje entrante de %s (%s)", masked(phone), inbound.type)
+        action = action_for(message)
+        if action is not None:
+            apply_button(inbound, action)
         # Una reacción con emoji (p. ej., 👍 a un aviso) no se responde.
-        if inbound.type not in NO_REPLY_TYPES:
+        elif inbound.type not in NO_REPLY_TYPES:
             queue_auto_reply(phone)
     return inbound
 

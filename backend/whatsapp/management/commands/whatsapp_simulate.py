@@ -3,7 +3,9 @@ WHATSAPP_APP_SECRET, para probar sin Meta (ver README, "Avisos por WhatsApp").
 
   python manage.py whatsapp_simulate status <wamid|#pedido> delivered|read|failed
   python manage.py whatsapp_simulate message <celular> "<texto>"
+  python manage.py whatsapp_simulate button <wamid>
 
+`button` toca el botón de un aviso de cargamento o de una invitación enviados.
 `#<pedido>` toma el último aviso enviado de ese pedido.
 """
 
@@ -17,6 +19,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from customers.normalization import InvalidMobileError, normalize_cl_mobile
+from whatsapp.broadcasts import TEMPLATES
 from whatsapp.models import OutgoingMessage
 from whatsapp.views import signature_for
 
@@ -52,13 +55,17 @@ class Command(BaseCommand):
         message.add_argument("phone", help="Celular de quien escribe, p. ej. 9 1234 5678.")
         message.add_argument("text")
 
+        button = events.add_parser("button", help="Toque del botón de un aviso de cargamento o de una invitación.")
+        button.add_argument("target", help="wamid del mensaje enviado.")
+
     def handle(self, *args, event: str, url: str, **options):
         if not settings.WHATSAPP_APP_SECRET:
             raise CommandError(
                 "Falta WHATSAPP_APP_SECRET en el .env: el webhook rechaza los eventos sin firma. "
                 "En local sirve cualquier valor (ver README, \"Avisos por WhatsApp\")."
             )
-        payload = self._status(**options) if event == "status" else self._message(**options)
+        build = {"status": self._status, "message": self._message, "button": self._button}[event]
+        payload = build(**options)
         body = json.dumps(payload).encode()
         request = urllib.request.Request(
             url,
@@ -98,7 +105,21 @@ class Command(BaseCommand):
             normalized = normalize_cl_mobile(phone)
         except InvalidMobileError as error:
             raise CommandError("El celular no es válido: usa un celular chileno, p. ej. 9 1234 5678.") from error
-        sender = normalized.removeprefix("+")
+        return self._inbound(normalized, {"type": "text", "text": {"body": text}})
+
+    def _button(self, *, target: str, **options) -> dict:
+        message = OutgoingMessage.objects.filter(wamid=target).first()
+        label = next((t.button for t in TEMPLATES.values() if message and t.name == message.template), None)
+        if label is None:
+            raise CommandError("Ese wamid no es de un aviso de cargamento ni de una invitación enviados.")
+        return self._inbound(
+            message.phone,
+            {"type": "button", "button": {"payload": label, "text": label}, "context": {"id": target}},
+        )
+
+    @staticmethod
+    def _inbound(phone: str, content: dict) -> dict:
+        sender = phone.removeprefix("+")
         return envelope(
             {
                 "contacts": [{"wa_id": sender, "profile": {"name": "Simulado"}}],
@@ -107,8 +128,7 @@ class Command(BaseCommand):
                         "from": sender,
                         "id": f"wamid.simulado.{uuid.uuid4().hex}",
                         "timestamp": str(int(time.time())),
-                        "type": "text",
-                        "text": {"body": text},
+                        **content,
                     }
                 ],
             }
