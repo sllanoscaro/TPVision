@@ -25,9 +25,9 @@ import {
   isChileanMobile,
   updateCustomer,
 } from '../../lib/customers'
-import type { Commune, Customer, CustomerInput, DuplicateOf } from '../../lib/customers'
+import type { Commune, Customer, CustomerInput, DuplicateOf, ShipmentNotices } from '../../lib/customers'
 import { flash } from '../../lib/flash'
-import { formatCLP, formatShortDate } from '../../lib/format'
+import { formatCLP, formatDateTime, formatShortDate } from '../../lib/format'
 import { listOrders } from '../../lib/orders'
 import { summaryItems, useForm } from '../../lib/useForm'
 import { useResource } from '../../lib/useResource'
@@ -45,6 +45,7 @@ type Values = {
   weekend_to: string
   /** Ubicación confirmada o pendiente de la dirección escrita (ver AddressPreview). */
   location: LocationDecision | null
+  accepts_shipment_notices: boolean
 }
 
 const FIELDS: (keyof Values)[] = [
@@ -103,6 +104,8 @@ function validate(values: Values): FieldErrors {
 
 const time = (value: string | null) => (value ? value.slice(0, 5) : '')
 
+const accepts = (customer?: Customer) => customer?.shipment_notices.status === 'GRANTED'
+
 function toValues(customer?: Customer): Values {
   return {
     name: customer?.name ?? '',
@@ -114,10 +117,11 @@ function toValues(customer?: Customer): Values {
     weekend_from: time(customer?.weekend_from ?? null),
     weekend_to: time(customer?.weekend_to ?? null),
     location: null,
+    accepts_shipment_notices: accepts(customer),
   }
 }
 
-function toInput(values: Values): CustomerInput {
+function toInput(values: Values, customer?: Customer): CustomerInput {
   const orNull = (value: string) => value || null
   const decision = currentDecision(values.location, values.address, values.commune)
   return {
@@ -130,7 +134,28 @@ function toInput(values: Values): CustomerInput {
     weekday_to: orNull(values.weekday_to),
     weekend_from: orNull(values.weekend_from),
     weekend_to: orNull(values.weekend_to),
+    // Solo si cambió: el cliente pudo responder por WhatsApp con la ficha abierta.
+    ...(values.accepts_shipment_notices !== accepts(customer)
+      ? { accepts_shipment_notices: values.accepts_shipment_notices }
+      : {}),
   }
+}
+
+const SOURCES: Record<ShipmentNotices['source'], string> = {
+  ADMIN: 'desde esta ficha',
+  WHATSAPP_BUTTON: 'desde WhatsApp',
+  WHATSAPP_SETTINGS: 'desde los ajustes de WhatsApp',
+  '': '',
+}
+
+/** Estado del consentimiento, con su fecha y su medio. */
+function noticesHint(notices?: ShipmentNotices): string {
+  if (!notices?.changed_at || notices.status === 'UNSET')
+    return 'Márcala solo si el cliente te dijo que quiere saber por WhatsApp cuando llega un cargamento.'
+  const when = `el ${formatDateTime(notices.changed_at).replace(/,.*$/, '')} ${SOURCES[notices.source]}`
+  return notices.status === 'GRANTED'
+    ? `Aceptó ${when}.`
+    : `Se dio de baja ${when}. Vuelve a marcarla solo si te lo pidió.`
 }
 
 export function CustomerFormPage() {
@@ -196,7 +221,7 @@ function CustomerForm({ customer }: { customer?: Customer }) {
     setSaving(true)
     try {
       if (customer) {
-        const saved = await updateCustomer(customer.id, toInput(values))
+        const saved = await updateCustomer(customer.id, toInput(values, customer))
         navigate('/clientes', flash(`Se guardaron los cambios de ${saved.name}.`))
       } else {
         const saved = await createCustomer(toInput(values))
@@ -373,6 +398,24 @@ function CustomerForm({ customer }: { customer?: Customer }) {
         <legend className={formStyles.legend}>Horario habitual (opcional)</legend>
         {windowGroup('weekday', 'Días laborales', 'De lunes a viernes. Se sugiere al elegir la fecha de un pedido.')}
         {windowGroup('weekend', 'Fin de semana', 'Sábado y domingo.')}
+      </fieldset>
+
+      <fieldset className={formStyles.fieldset}>
+        <legend className={formStyles.legend}>Avisos por WhatsApp</legend>
+        <div className={formStyles.field}>
+          <label className={formStyles.checkbox}>
+            <input
+              type="checkbox"
+              aria-describedby={`${fieldId('notices')}-hint`}
+              checked={values.accepts_shipment_notices}
+              onChange={(event) => setValue('accepts_shipment_notices', event.target.checked)}
+            />
+            Acepta avisos de cargamento
+          </label>
+          <p id={`${fieldId('notices')}-hint`} className={formStyles.hint}>
+            {noticesHint(customer?.shipment_notices)} Los avisos de sus pedidos le llegan igual.
+          </p>
+        </div>
       </fieldset>
 
       <div className={formStyles.actions}>

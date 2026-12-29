@@ -11,7 +11,7 @@ Las políticas de Meta tratan estos mensajes como marketing: exigen que el clien
 - **Consentimiento para avisos de cargamento.** Cada cliente tiene un dato que indica si acepta recibir avisos de cargamento. Por defecto no los acepta. Los avisos de pedidos no dependen de este dato.
   - El administrador puede verlo y cambiarlo en la ficha del cliente.
   - El dato guarda cuándo y por qué medio se dio o retiró el consentimiento.
-- **Invitación a los clientes actuales.** El administrador puede enviar una sola vez a los clientes actuales un mensaje con el botón [Quiero recibir avisos de cargamento]. Quien lo toca queda suscrito; quien no responde, no recibe avisos.
+- **Invitación a los clientes actuales.** El administrador puede enviar una sola vez a los clientes actuales un mensaje con el botón [Quiero recibir avisos]. Quien lo toca queda suscrito; quien no responde, no recibe avisos.
 - **Aviso al registrar un cargamento.** Al registrar un cargamento en Inventario, el sistema ofrece avisar a los clientes:
   - muestra una vista previa con el texto y los destinatarios;
   - por defecto, los destinatarios son los clientes activos suscritos, con filtros posibles por comuna, por producto comprado o por fecha del último pedido;

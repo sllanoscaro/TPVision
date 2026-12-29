@@ -240,7 +240,7 @@ def test_primer_mensaje_recibe_el_contacto(contact):
     reply = OutgoingMessage.objects.get(kind=MessageKind.AUTO_REPLY)
     assert (reply.phone, reply.status) == ("+56912345678", D.PENDING)
     assert reply.text == (
-        "Hola, este número solo envía avisos automáticos de tus pedidos de pellets. "
+        "Hola, este número solo envía avisos automáticos. "
         "Para hacer un pedido o cualquier consulta, escríbenos aquí: https://wa.me/56987654321"
     )
 

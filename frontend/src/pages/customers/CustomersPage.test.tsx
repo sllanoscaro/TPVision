@@ -110,3 +110,20 @@ describe('lista de clientes', () => {
     expect(await screen.findByRole('list', { name: 'Clientes' })).toBeInTheDocument()
   })
 })
+
+describe('avisos de cargamento', () => {
+  it('filtra a quienes los aceptan y conserva el filtro en la dirección', async () => {
+    const backend = mockBackend('authenticated', {
+      'GET /api/customers/': ({ url }) => (url.searchParams.get('shipment_notices') === 'granted' ? [juan] : [maria, juan]),
+    })
+    const { user } = renderApp('/clientes')
+    await screen.findByText('2 clientes')
+
+    await user.click(screen.getByRole('checkbox', { name: 'Solo quienes aceptan avisos de cargamento' }))
+
+    expect(await screen.findByText('1 cliente')).toBeInTheDocument()
+    expect(currentPath()).toBe('/clientes?avisos=aceptan')
+    expect(customerRequests(backend).at(-1)?.url).toBe('/api/customers/?shipment_notices=granted')
+    expect(screen.getByRole('link', { name: 'Invitar a recibir avisos' })).toHaveAttribute('href', '/clientes/invitacion')
+  })
+})

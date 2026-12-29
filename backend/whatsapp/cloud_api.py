@@ -37,6 +37,7 @@ PERMANENT_CODES = {
     131026: "El celular no puede recibir mensajes de WhatsApp.",
     131047: "Pasaron más de 24 horas desde el último mensaje del cliente.",
     131049: "Meta no entregó el mensaje para limitar los mensajes que recibe el cliente.",
+    131050: "El cliente dejó de aceptar mensajes de marketing del negocio desde WhatsApp.",
     132000: "Las variables del aviso no coinciden con la plantilla de Meta.",
     132001: "La plantilla no existe en Meta o aún no está aprobada.",
     132015: "Meta pausó la plantilla por baja calidad.",

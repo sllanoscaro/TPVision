@@ -23,6 +23,8 @@ export type ShipmentMovement = MovementBase & {
   type: 'shipment'
   lines: { product_id: number; product: string; quantity: number }[]
   bags: number
+  /** Ya se avisó a los clientes de este cargamento. */
+  has_notices: boolean
 }
 
 export type AdjustmentMovement = MovementBase & {

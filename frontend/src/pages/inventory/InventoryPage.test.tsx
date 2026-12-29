@@ -25,6 +25,7 @@ const shipment = (fields: Partial<Extract<Movement, { type: 'shipment' }>> = {})
   voided_at: null,
   lines: [{ product_id: 1, product: 'Pellet Sur 15 kg', quantity: 80 }],
   bags: 80,
+  has_notices: false,
   ...fields,
 })
 
@@ -291,7 +292,12 @@ describe('registrar cargamento', () => {
     expect(within(dialog).getByRole('button', { name: 'Quitar Pellet Andes 18 kg' })).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Registrar cargamento' }))
 
-    expect(await screen.findByText('Cargamento registrado: +120 bolsas.')).toBeInTheDocument()
+    expect(await screen.findByText(/^Cargamento registrado: \+120 bolsas\./)).toBeInTheDocument()
+    // Avisar es opcional: el registro ya quedó hecho.
+    expect(within(screen.getAllByRole('status')[0]).getByRole('link', { name: 'Avisar a los clientes' })).toHaveAttribute(
+      'href',
+      '/inventario/cargamentos/5/aviso',
+    )
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(writes(backend)[0].body).toEqual({
       arrival_date: '2026-12-11',
@@ -446,7 +452,7 @@ describe('movimientos', () => {
     const list = await screen.findByRole('list', { name: 'Movimientos' })
     const items = within(list).getAllByRole('listitem').filter((item) => item.parentElement === list)
     expect(items.map((item) => item.textContent)).toEqual([
-      'Cargamento · vie, 11 dicAnular el cargamento del vie, 11 dicPellet Sur 15 kg: +80 bolsas',
+      'Cargamento · vie, 11 dicAnular el cargamento del vie, 11 dicPellet Sur 15 kg: +80 bolsasAvisar a los clientes del cargamento del vie, 11 dic',
       'Ajuste · 10 dic 2026, 18:40Anular el ajuste de Pellet Sur 15 kg del jue, 10 dicPellet Sur 15 kg: −3 bolsas (contadas 117 de 120)“3 bolsas mojadas”',
       'Ajuste · 10 dic 2026, 18:40Anulado el 11 dicPellet Sur 15 kg: −3 bolsas (contadas 117 de 120)',
     ])
@@ -533,5 +539,21 @@ describe('movimientos', () => {
 
     expect(currentPath()).toBe('/pedidos?estado=CONFIRMED,RESCHEDULED&producto=1')
     expect(await screen.findByRole('combobox', { name: 'Producto' })).toHaveDisplayValue('Pellet Sur 15 kg')
+  })
+})
+
+describe('avisos a los clientes', () => {
+  it('cada cargamento lleva a su aviso; uno anulado, solo si tuvo envíos', async () => {
+    const voided_at = '2026-12-12T12:00:00Z'
+    inventoryBackend({
+      movements: [shipment(), shipment({ id: 6, voided_at, has_notices: true }), shipment({ id: 7, voided_at }), adjustment()],
+    })
+    renderApp('/inventario')
+
+    const list = await screen.findByRole('list', { name: 'Movimientos' })
+    expect(within(list).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Avisar a los clientes del cargamento del vie, 11 dic', '/inventario/cargamentos/5/aviso'],
+      ['Ver avisos enviados del cargamento del vie, 11 dic', '/inventario/cargamentos/6/aviso'],
+    ])
   })
 })

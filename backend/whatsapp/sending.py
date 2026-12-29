@@ -12,8 +12,10 @@ from django.db import transaction
 from django.db.models import Exists, F, OuterRef
 from django.utils import timezone
 
+from .broadcasts import blocked
 from .cloud_api import SendResult, get_sender
-from .models import DeliveryStatus as D, MessageKind, OutgoingMessage
+from .models import BROADCAST_KINDS, DeliveryStatus as D, MessageKind, OutgoingMessage
+from .subscriptions import withdraw_if_stopped
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +73,12 @@ def deliver(message: OutgoingMessage, sender=None) -> SendResult:
         # El celular vigente del cliente al momento de enviar.
         message.phone = message.order.customer.phone
         result = sender.send_template(message.phone, message.template, message.params)
+    elif message.kind in BROADCAST_KINDS:
+        if reason := blocked(message):
+            result = SendResult(error_code=reason[0], reason=reason[1])
+        else:
+            message.phone = message.customer.phone
+            result = sender.send_template(message.phone, message.template, message.params)
     else:
         result = sender.send_text(message.phone, message.text)
     _save_result(message, result, simulated=sender.simulated)
@@ -101,6 +109,7 @@ def _save_result(message: OutgoingMessage, result: SendResult, *, simulated: boo
     OutgoingMessage.objects.filter(pk=message.pk, status=D.SENDING).update(**fields)
     for name, value in fields.items():
         setattr(message, name, value)
+    withdraw_if_stopped(message)
 
 
 def run_once(sender=None) -> int:

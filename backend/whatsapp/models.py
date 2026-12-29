@@ -11,12 +11,23 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from customers.models import Customer
+from inventory.models import Shipment
 from orders.models import Order, OrderEvent, OrderStatus
 
 
 class MessageKind(models.TextChoices):
     ORDER_STATUS = "ORDER_STATUS", "Aviso de estado del pedido"
     AUTO_REPLY = "AUTO_REPLY", "Respuesta automática"
+    SHIPMENT_NOTICE = "SHIPMENT_NOTICE", "Aviso de cargamento"
+    INVITATION = "INVITATION", "Invitación a recibir avisos"
+    CONSENT_REPLY = "CONSENT_REPLY", "Confirmación de suscripción o baja"
+
+
+# Mensajes de un envío masivo, con plantilla de marketing.
+BROADCAST_KINDS = (MessageKind.SHIPMENT_NOTICE, MessageKind.INVITATION)
+# Respuestas de texto libre a quien escribió o tocó un botón.
+REPLY_KINDS = (MessageKind.AUTO_REPLY, MessageKind.CONSENT_REPLY)
 
 
 class DeliveryStatus(models.TextChoices):
@@ -27,6 +38,36 @@ class DeliveryStatus(models.TextChoices):
     DELIVERED = "DELIVERED", "Entregado"
     READ = "READ", "Leído"
     FAILED = "FAILED", "Fallido"
+
+
+class BroadcastKind(models.TextChoices):
+    SHIPMENT = "SHIPMENT", "Aviso de cargamento"
+    INVITATION = "INVITATION", "Invitación a recibir avisos"
+
+
+class Broadcast(models.Model):
+    """Envío a varios clientes a la vez. Cada destinatario es un `OutgoingMessage`."""
+
+    kind = models.CharField(max_length=20, choices=BroadcastKind.choices)
+    shipment = models.ForeignKey(
+        Shipment, on_delete=models.PROTECT, null=True, blank=True, related_name="broadcasts"
+    )
+    # Filtros con los que el administrador acotó los destinatarios.
+    filters = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind=BroadcastKind.SHIPMENT, shipment__isnull=False)
+                | Q(kind=BroadcastKind.INVITATION, shipment__isnull=True),
+                name="broadcast_kind_fields",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} #{self.pk}"
 
 
 class OutgoingMessage(models.Model):
@@ -40,13 +81,20 @@ class OutgoingMessage(models.Model):
         OrderEvent, on_delete=models.CASCADE, null=True, blank=True, related_name="whatsapp_message"
     )
     to_status = models.CharField(max_length=20, choices=OrderStatus.choices, blank=True)
+    # Solo envíos masivos. Si se elimina el cliente, el mensaje sigue contando.
+    broadcast = models.ForeignKey(
+        Broadcast, on_delete=models.CASCADE, null=True, blank=True, related_name="messages"
+    )
+    customer = models.ForeignKey(
+        Customer, on_delete=models.SET_NULL, null=True, blank=True, related_name="broadcast_messages"
+    )
     template = models.CharField(max_length=100, blank=True)
     # Variables con nombre de la plantilla, fijadas al crear el aviso.
     params = models.JSONField(default=dict, blank=True)
-    # Solo respuestas automáticas: el texto libre.
+    # Solo respuestas: el texto libre.
     text = models.TextField(blank=True)
-    # Destinatario +569XXXXXXXX. En los avisos de pedido se toma del cliente justo
-    # antes de enviar; en las respuestas, es quien escribió.
+    # Destinatario +569XXXXXXXX. En los avisos se toma del cliente justo antes de
+    # enviar; en las respuestas, es quien escribió.
     phone = models.CharField(max_length=20, blank=True)
 
     status = models.CharField(max_length=10, choices=DeliveryStatus.choices, default=DeliveryStatus.PENDING)
@@ -75,11 +123,30 @@ class OutgoingMessage(models.Model):
             models.CheckConstraint(condition=Q(status__in=DeliveryStatus.values), name="outgoing_status_valid"),
             models.CheckConstraint(
                 condition=(
-                    Q(kind=MessageKind.ORDER_STATUS, order__isnull=False, order_event__isnull=False)
+                    Q(
+                        kind=MessageKind.ORDER_STATUS,
+                        order__isnull=False,
+                        order_event__isnull=False,
+                        broadcast__isnull=True,
+                    )
                     & ~Q(template="")
                 )
                 | (
-                    Q(kind=MessageKind.AUTO_REPLY, order__isnull=True, order_event__isnull=True)
+                    Q(
+                        kind__in=BROADCAST_KINDS,
+                        order__isnull=True,
+                        order_event__isnull=True,
+                        broadcast__isnull=False,
+                    )
+                    & ~Q(template="")
+                )
+                | (
+                    Q(
+                        kind__in=REPLY_KINDS,
+                        order__isnull=True,
+                        order_event__isnull=True,
+                        broadcast__isnull=True,
+                    )
                     & ~Q(text="")
                     & ~Q(phone="")
                 ),
