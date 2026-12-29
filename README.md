@@ -409,6 +409,7 @@ La aplicación de producción corre en una instancia de Compute Engine en GCP (e
 
 - Los cuatro se reinician solos (`restart: unless-stopped`), y todos salvo `worker` tienen healthcheck. El servicio `docker` arranca con el servidor, así que todo vuelve tras un reinicio.
 - `DJANGO_DEBUG` queda fijo en `false` en `compose.prod.yaml`. En ese modo, Django exige `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD` y `PUBLIC_HOST` (si falta alguna, no arranca y el log dice cuál), acepta solo `PUBLIC_HOST`, emite cookies `Secure` y registra los errores 500 en `docker compose logs`.
+- El registro de accesos de Gunicorn omite los parámetros de cada URL, porque pueden traer secretos (el token de verificación del webhook, el código de ingreso de Google).
 - El firewall de GCP deja pasar solo 22, 80 y 443. La base de datos y Gunicorn no son alcanzables desde internet.
 - El código vive en `/opt/tpvision` (clon del repositorio por HTTPS) y los secretos en `/opt/tpvision/.env` (permisos `600`, fuera de git).
 
