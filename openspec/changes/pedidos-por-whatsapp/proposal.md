@@ -28,6 +28,7 @@ Para que el pedido registrado corresponda exactamente a lo que el cliente pidió
   - Solo es posible mientras el pedido está Pendiente. Después, el bot responde con el contacto del administrador.
 - **Confirmación por el administrador sin cambios.** El paso a Confirmado sigue siendo manual, con la verificación de stock que ya existe. Luego el cliente recibe el aviso de Confirmado de `avisos-de-pedidos-whatsapp`.
 - **Pedidos por WhatsApp a la vista.** La lista de pedidos identifica los pedidos hechos por WhatsApp y si el cliente aceptó el resumen. La lista de clientes permite ver los registrados por WhatsApp pendientes de revisión.
+- **Contador en el menú.** La sección Pedidos del menú muestra cuántos pedidos hechos por WhatsApp siguen Pendientes, para que el administrador se entere sin abrir la lista.
 
 Fuera de alcance:
 
@@ -43,7 +44,7 @@ Fuera de alcance:
 - `whatsapp-orders`: pedidos hechos por el cliente desde WhatsApp: formulario, identificación por número, registro de clientes nuevos, resumen con versión, aceptación y corrección por el cliente, y casos que se derivan al administrador.
 
 ### Modified Capabilities
-- `orders`: un pedido puede crearlo el cliente desde WhatsApp, además del administrador. El pedido guarda su origen. El historial registra la aceptación y las correcciones del cliente. La lista muestra el origen y si el cliente aceptó.
+- `orders`: un pedido puede crearlo el cliente desde WhatsApp, además del administrador. El pedido guarda su origen. El historial registra la aceptación y las correcciones del cliente. La lista muestra el origen y si el cliente aceptó, y el menú, cuántos pedidos hechos por WhatsApp siguen Pendientes.
 - `customers`: un cliente puede registrarse desde WhatsApp con ubicación pendiente y marca de revisión. La lista permite filtrar por esa marca.
 - `whatsapp-notifications`: la respuesta automática incluye el botón para pedir, y el detalle del pedido muestra también los resúmenes enviados al cliente.
 
@@ -54,7 +55,7 @@ Fuera de alcance:
   - el manejo de las respuestas del formulario y de los botones en el webhook;
   - la creación y la corrección de pedidos y clientes reutilizan `orders.services` y las validaciones de `customers`;
   - campos de origen, aceptación y revisión con sus migraciones.
-- **Frontend:** el origen y la aceptación en la lista y el detalle de pedidos, y la marca de revisión en clientes.
+- **Frontend:** el origen y la aceptación en la lista y el detalle de pedidos, la marca de revisión en clientes y el contador del menú.
 - **Configuración externa, a cargo del usuario:**
   - verificación del negocio en Meta, que Meta exige para publicar y enviar formularios;
   - publicación de los dos formularios en Meta.

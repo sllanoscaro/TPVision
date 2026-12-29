@@ -2,9 +2,9 @@
 
 ## 1. Preparación
 
-- [ ] 1.1 El usuario comprueba en Meta si el negocio está verificado y, si no, inicia la verificación. Verificar que el estado quede anotado en el diseño. No bloquea los grupos 2 a 7
-- [ ] 1.2 Crear la rama `feature/pedidos-por-whatsapp` desde `develop`. Verificar con `git branch --show-current`
-- [ ] 1.3 Implementar `whatsapp/flows.py` y `manage.py whatsapp_flows` con los dos formularios (decisiones 2 y 3). Verificar con pruebas de que los archivos generados coinciden con el código, y de los límites de Meta: 50 componentes por pantalla, etiquetas de 20 caracteres y títulos de opción de 30
+- [x] 1.1 Acordar con el usuario la verificación del negocio en Meta. Verificar que el estado quede anotado en el diseño. El usuario la dejó para después (29 de diciembre de 2026) y no bloquea los grupos 2 a 7
+- [x] 1.2 Crear la rama `claude/project-thread-h9j5p8` desde `develop`. Verificar con `git branch --show-current`
+- [ ] 1.3 Implementar `whatsapp/order_flows.py` y `manage.py whatsapp_flows` con los dos formularios (decisiones 2 y 3). Verificar con pruebas de que los archivos generados coinciden con el código, y de los límites de Meta: 50 componentes por pantalla, etiquetas de 20 caracteres y títulos de opción de 30
 - [ ] 1.4 Crear ambos borradores en el Builder de Meta, con ayuda del usuario. Verificar que no marque errores, que la vista previa muestre los valores iniciales y oculte los productos sobrantes, y si exige una clave pública. Anotar en el diseño lo que se corrija
 
 ## 2. Pedidos y clientes
@@ -49,7 +49,8 @@ Usar `ui-ux-pro-max` y `modern-web-guidance`, según la decisión 12.
 - [ ] 6.1 Agregar a la lista de pedidos el origen, la aceptación y el filtro. Verificar con pruebas de Vitest de los tres estados de aceptación, de que no aparecen en pedidos del administrador ni desde En reparto, y del filtro en la URL
 - [ ] 6.2 Agregar al detalle el origen, la aceptación, la advertencia al confirmar, los eventos nuevos y los resúmenes en Avisos de WhatsApp. Verificar con pruebas de cada texto y de que se puede confirmar igual
 - [ ] 6.3 Agregar a clientes la etiqueta, el filtro y el botón "Marcar como revisado". Verificar con pruebas, incluido el error de red
-- [ ] 6.4 Verificar en el navegador con Playwright, a 375 px y en escritorio: un pedido simulado de un cliente nuevo, su corrección, la aceptación, una edición posterior, la confirmación y la revisión del cliente. Sin errores de consola, sin desplazamiento horizontal y usable solo con el teclado
+- [ ] 6.4 Agregar el endpoint del contador y mostrarlo en ambas barras del menú. Verificar con pruebas de API, también sin sesión, y de Vitest: sin pedidos, uno, varios, más de 99, actualización al confirmar y al volver a la pestaña, y error de red
+- [ ] 6.5 Verificar en el navegador con Playwright, a 375 px y en escritorio: un pedido simulado de un cliente nuevo, su corrección, la aceptación, una edición posterior, la confirmación y la revisión del cliente. Sin errores de consola, sin desplazamiento horizontal y usable solo con el teclado
 
 ## 7. Cierre
 

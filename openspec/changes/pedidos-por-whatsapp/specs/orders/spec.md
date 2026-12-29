@@ -24,6 +24,25 @@ En los pedidos hechos por WhatsApp en Pendiente o Confirmado, la lista y el deta
 - **WHEN** el administrador confirma un pedido hecho por WhatsApp que el cliente no ha aceptado
 - **THEN** el sistema se lo advierte antes de confirmar y le permite continuar
 
+### Requirement: Contador de pedidos de WhatsApp pendientes
+El menú SHALL mostrar junto a Pedidos cuántos pedidos hechos por WhatsApp están Pendientes, en pantallas anchas y angostas, y actualizarse sin recargar la página. Sin pedidos en ese estado MUST NOT mostrarse un número. El contador MUST tener un texto que explique qué cuenta para los lectores de pantalla.
+
+#### Scenario: Llega un pedido
+- **WHEN** un cliente hace un pedido por WhatsApp mientras el administrador tiene TPVision abierto
+- **THEN** el contador aumenta en uno sin que recargue la página
+
+#### Scenario: Pedido confirmado
+- **WHEN** el administrador confirma el único pedido de WhatsApp Pendiente
+- **THEN** el contador desaparece
+
+#### Scenario: Pedido registrado por el administrador
+- **WHEN** el administrador registra un pedido y queda Pendiente
+- **THEN** el contador no cambia
+
+#### Scenario: Acceso sin sesión
+- **WHEN** alguien sin sesión consulta esa cantidad
+- **THEN** el sistema rechaza la solicitud
+
 ## MODIFIED Requirements
 
 ### Requirement: Historial del pedido

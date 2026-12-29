@@ -45,7 +45,7 @@ Los datos quedan fijos desde ese momento. Por eso el servidor valida todo de nue
 | `pedido` | Productos, Entrega | Clientes registrados y correcciones |
 | `pedido_cliente_nuevo` | Productos, Entrega, Tus datos | Números sin cliente |
 
-`whatsapp/flows.py` construye ambos Flow JSON (versión 7.3), y `manage.py whatsapp_flows` los escribe en `backend/whatsapp/flows/`. Una prueba comprueba que los archivos coincidan con el código. El usuario los pega en el Builder de Meta y publica.
+`whatsapp/order_flows.py` construye ambos Flow JSON (versión 7.3), y `manage.py whatsapp_flows` los escribe en `backend/whatsapp/flows/`. Una prueba comprueba que los archivos coincidan con el código. El usuario los pega en el Builder de Meta y publica.
 
 *Alternativa descartada:* un solo formulario con campos condicionales. Meta no documenta si un campo obligatorio oculto bloquea el envío.
 
@@ -54,7 +54,7 @@ Los datos quedan fijos desde ese momento. Por eso el servidor valida todo de nue
 Consultado con `ui-ux-pro-max` (etiquetas visibles, teclado según el dato, ayuda junto al campo, paso actual a la vista).
 
 1. **"Tu pedido (1 de 2)".** Hasta 10 productos. Cada uno muestra su nombre completo y un campo numérico "Bolsas" con la ayuda "$4.500 por bolsa". Un campo vacío o en cero significa que no lo quiere. Al pie: "Despacho: $2.000".
-2. **"Entrega (2 de 2)".** Fecha, desde mañana hasta 30 días después, y franja: 09:00 a 12:00, 12:00 a 15:00, 15:00 a 18:00 o 18:00 a 21:00.
+2. **"Entrega (2 de 2)".** Fecha, desde mañana hasta 30 días después, y franja: 09:00 a 12:00, 12:00 a 15:00, 15:00 a 18:00 o 18:00 a 21:00, todos los días. El usuario aprobó las franjas y el rango el 29 de diciembre de 2026.
 3. **"Tus datos (3 de 3)"**, solo para clientes nuevos, con los títulos anteriores en "de 3". Nombre, dirección con número, comuna y la casilla opcional "Quiero recibir avisos cuando llegue un cargamento", sin marcar.
 
 El formulario tiene 10 espacios fijos de producto, y los que sobran se ocultan con `visible`. Se llenan primero con los productos del pedido, si es una corrección, y luego con los activos en el orden del catálogo. Si hay más de 10 activos, un texto indica escribir al administrador por los demás. Un pedido con más de 10 productos no se corrige por WhatsApp: se responde con el contacto.
@@ -147,6 +147,8 @@ Usa los componentes actuales. Cada marca lleva icono y texto, nunca solo color, 
 - **Historial.** "El cliente aceptó el pedido" y "El cliente corrigió el pedido", con lo que cambió.
 - **Avisos de WhatsApp.** Suma los resúmenes, con su versión y estado de entrega.
 - **Clientes.** Etiqueta "Por revisar", filtro "Solo por revisar" (`revision=pendiente`) y, en la ficha, un aviso "Se registró por WhatsApp. Revisa sus datos." con el botón.
+- **Contador del menú.** Junto a "Pedidos", en ambas barras, la cantidad de pedidos hechos por WhatsApp que siguen Pendientes. Baja al confirmarlos o cancelarlos, así que no hace falta guardar cuáles se vieron. Con cero no se muestra, y sobre 99 dice "99+". El enlace se anuncia completo: "Pedidos, 3 pedidos de WhatsApp pendientes".
+  - Lo entrega `GET /api/orders/whatsapp-pending/`. Se pide al entrar, al cambiar de sección, después de cambiar el estado de un pedido, al volver a la pestaña y cada 60 segundos con la pestaña a la vista. Si falla, se conserva el último valor, sin mostrar un error.
 
 ### 13. Desarrollo y prueba sin Meta
 
@@ -161,10 +163,10 @@ Para la prueba de humo en producción quedan: abrir cada formulario en Android y
 
 ## Risks / Trade-offs
 
-- **[El negocio no estaba verificado en Meta al 28 de diciembre de 2026]** → Sin eso no se pueden publicar los formularios. El código se publica apagado (decisión 10) y nada cambia para los clientes. Si la verificación no fuera posible, la alternativa es un pedido guiado con listas y botones en el chat, que cambiaría las decisiones 1 a 4.
+- **[El negocio no estaba verificado en Meta al 28 de diciembre de 2026]** → El usuario puede hacer la verificación y decidió dejarla para después. Sin eso no se pueden publicar los formularios. El código se publica apagado (decisión 10) y nada cambia para los clientes. Si la verificación no fuera posible, la alternativa es un pedido guiado con listas y botones en el chat, que cambiaría las decisiones 1 a 4.
 - **[Meta podría pedir una clave pública aunque no haya endpoint]** → Su lista de chequeos no aclara la excepción. Se comprueba al crear el primer borrador. Si la pide, se sube una clave, sin cambios en el código.
-- **[El Builder puede rechazar un detalle del Flow JSON]**, como el tipo de los valores iniciales numéricos, que la documentación describe de dos formas. → Los borradores se validan en el Builder antes de construir el resto.
-- **[El administrador no se entera de un pedido nuevo si no abre TPVision]** → El pedido aparece en la lista con su etiqueta. El change no incluye un aviso.
+- **[El Builder puede rechazar un detalle del Flow JSON]**, como el tipo de los valores iniciales numéricos, que la documentación describe de dos formas. → Los borradores se validan en el Builder antes de encender los formularios. Si algo cambia, se corrige en `whatsapp/order_flows.py`.
+- **[El administrador no se entera de un pedido nuevo si no abre TPVision]** → El menú muestra el contador mientras TPVision está abierto. Un aviso fuera de TPVision queda fuera del change.
 - **[Una dirección mal escrita por un cliente nuevo]** → Queda con ubicación pendiente y por revisar, y no entra en una ruta hasta corregirla.
 - **[Pedidos falsos]** → Hay un límite de 3 pendientes por cliente. Ninguno reserva stock hasta que el administrador confirma.
 - **[Alguien con nombre de usuario de WhatsApp y sin número visible no recibe respuesta]** → Ya ocurre hoy. Se resolvería en otro change.
