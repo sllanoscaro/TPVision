@@ -1,9 +1,16 @@
 from rest_framework import serializers
 
+from customers.models import Commune
 from customers.normalization import InvalidMobileError, normalize_cl_mobile
 from customers.serializers import INVALID_PHONE
 
-from .models import DeliveryStatus, OutgoingMessage
+from inventory.models import Shipment
+from products.models import Product
+
+from .audience import Filters
+from .models import BroadcastKind, DeliveryStatus, OutgoingMessage
+
+INVALID_RANGE = "La fecha de inicio debe ser anterior o igual a la de término."
 
 
 class ContactSerializer(serializers.Serializer):
@@ -31,3 +38,43 @@ class NotificationSerializer(serializers.ModelSerializer):
 
     def get_status(self, message: OutgoingMessage) -> str:
         return DeliveryStatus.PENDING if message.status == DeliveryStatus.SENDING else message.status
+
+
+class BroadcastTargetSerializer(serializers.Serializer):
+    """Qué se envía: el aviso de un cargamento o la invitación."""
+
+    kind = serializers.ChoiceField(choices=BroadcastKind.choices)
+    shipment = serializers.PrimaryKeyRelatedField(queryset=Shipment.objects.all(), required=False, default=None)
+
+    def validate(self, attrs):
+        if attrs["kind"] == BroadcastKind.SHIPMENT and attrs["shipment"] is None:
+            raise serializers.ValidationError({"shipment": ["Indica el cargamento."]})
+        if attrs["kind"] == BroadcastKind.INVITATION:
+            attrs["shipment"] = None
+        return attrs
+
+
+class BroadcastPreviewSerializer(BroadcastTargetSerializer):
+    commune = serializers.ChoiceField(choices=Commune.choices, required=False, allow_blank=True, default="")
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all(), required=False, default=None)
+    last_order_from = serializers.DateField(required=False, default=None)
+    last_order_to = serializers.DateField(required=False, default=None)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        start, end = attrs.pop("last_order_from"), attrs.pop("last_order_to")
+        if start and end and start > end:
+            raise serializers.ValidationError({"last_order_to": [INVALID_RANGE]})
+        product = attrs.pop("product")
+        attrs["filters"] = Filters(
+            commune=attrs.pop("commune"),
+            product=product and product.pk,
+            last_order_from=start,
+            last_order_to=end,
+        )
+        return attrs
+
+
+class BroadcastCreateSerializer(BroadcastPreviewSerializer):
+    # Los clientes que mostró la vista previa.
+    customers = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=2000)

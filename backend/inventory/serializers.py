@@ -87,6 +87,8 @@ def shipment_data(shipment: Shipment) -> dict:
         "voided_at": _datetime(shipment.voided_at),
         "lines": lines,
         "bags": sum(line["quantity"] for line in lines),
+        # Si ya se avisó a clientes de este cargamento por WhatsApp.
+        "has_notices": bool(shipment.broadcasts.all()),
     }
 
 
