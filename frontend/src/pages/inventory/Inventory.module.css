@@ -177,6 +177,22 @@
   min-block-size: 1.5em;
 }
 
+/* Enlace a los avisos por WhatsApp de un cargamento. */
+.noticeLink {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-block-size: var(--target-size);
+  color: var(--color-primary);
+  font-weight: var(--weight-semibold);
+  text-underline-offset: 0.2em;
+}
+
+.noticeLink:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
 /* --- Movimientos ---------------------------------------------------- */
 
 .movements {

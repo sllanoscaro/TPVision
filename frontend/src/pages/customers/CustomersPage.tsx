@@ -1,4 +1,4 @@
-import { MagnifyingGlass, MapPin, Plus, Users } from '@phosphor-icons/react'
+import { ChatText, MagnifyingGlass, MapPin, Plus, Users } from '@phosphor-icons/react'
 import { useEffect, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ButtonLink } from '../../components/ButtonLink'
@@ -21,6 +21,7 @@ export function CustomersPage() {
   const q = params.get('q') ?? ''
   const showInactive = params.get('desactivados') === '1'
   const onlyPending = params.get('ubicacion') === 'pendiente'
+  const onlyAccepting = params.get('avisos') === 'aceptan'
   const [text, setText] = useState(q)
   const searchId = useId()
 
@@ -53,8 +54,8 @@ export function CustomersPage() {
     )
 
   const customers = useResource(
-    () => listCustomers({ q, includeInactive: showInactive, locationPending: onlyPending }),
-    `${q}|${showInactive}|${onlyPending}`,
+    () => listCustomers({ q, includeInactive: showInactive, locationPending: onlyPending, acceptsNotices: onlyAccepting }),
+    `${q}|${showInactive}|${onlyPending}|${onlyAccepting}`,
   )
 
   return (
@@ -62,10 +63,16 @@ export function CustomersPage() {
       <PageHeader
         title="Clientes"
         actions={
-          <ButtonLink to="/clientes/nuevo">
-            <Plus weight="bold" aria-hidden="true" />
-            Registrar cliente
-          </ButtonLink>
+          <>
+            <ButtonLink to="/clientes/nuevo">
+              <Plus weight="bold" aria-hidden="true" />
+              Registrar cliente
+            </ButtonLink>
+            <ButtonLink to="/clientes/invitacion" variant="secondary">
+              <ChatText aria-hidden="true" />
+              Invitar a recibir avisos
+            </ButtonLink>
+          </>
         }
       />
       <Flash />
@@ -103,10 +110,25 @@ export function CustomersPage() {
           />
           Solo con ubicación pendiente
         </label>
+        <label className={formStyles.checkbox}>
+          <input
+            type="checkbox"
+            checked={onlyAccepting}
+            onChange={(event) => toggle('avisos', 'aceptan')(event.target.checked)}
+          />
+          Solo quienes aceptan avisos de cargamento
+        </label>
       </search>
 
       <LoadState resource={customers}>
-        {(list) => <CustomerList customers={list} searching={Boolean(q)} onlyPending={onlyPending} />}
+        {(list) => (
+          <CustomerList
+            customers={list}
+            searching={Boolean(q)}
+            onlyPending={onlyPending}
+            onlyAccepting={onlyAccepting}
+          />
+        )}
       </LoadState>
     </div>
   )
@@ -116,13 +138,24 @@ function CustomerList({
   customers,
   searching,
   onlyPending,
+  onlyAccepting,
 }: {
   customers: Customer[]
   searching: boolean
   onlyPending: boolean
+  onlyAccepting: boolean
 }) {
   const count = customers.length === 1 ? '1 cliente' : `${customers.length} clientes`
   if (customers.length === 0) {
+    if (onlyAccepting && !searching) {
+      return (
+        <EmptyState icon={ChatText} title="Ningún cliente aceptó recibir avisos">
+          {onlyPending
+            ? 'No hay clientes con ubicación pendiente que acepten avisos de cargamento.'
+            : 'Invítalos por WhatsApp, o marca la casilla en la ficha de quienes te lo pidan.'}
+        </EmptyState>
+      )
+    }
     if (onlyPending && !searching) {
       return (
         <EmptyState icon={MapPin} title="Todos los clientes están ubicados">

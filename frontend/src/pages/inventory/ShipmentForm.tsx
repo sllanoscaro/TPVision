@@ -52,7 +52,8 @@ export function ShipmentForm({
 }: {
   products: Product[]
   onCancel: () => void
-  onDone: (message: string) => void
+  /** `shipment`: el cargamento recién registrado. */
+  onDone: (message: string, shipment: number) => void
 }) {
   const [today] = useState(() => toISODate(new Date()))
   const [validate] = useState(() => makeValidate(today))
@@ -83,7 +84,7 @@ export function ShipmentForm({
         arrival_date: values.arrival_date,
         lines: values.lines.map((row) => ({ product: Number(row.product), quantity: Number(row.quantity.trim()) })),
       })
-      onDone(`Cargamento registrado: +${bagsText(saved.bags)}.`)
+      onDone(`Cargamento registrado: +${bagsText(saved.bags)}.`, saved.id)
     } catch (failure) {
       setSaving(false)
       form.setServerErrors(

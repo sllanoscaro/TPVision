@@ -20,6 +20,7 @@ export function makeCustomer(fields: Partial<Customer> = {}): Customer {
     longitude: '-72.610123',
     formatted_address: 'Av. Alemania 0123, Temuco, Araucanía',
     location_status: 'LOCATED',
+    shipment_notices: { status: 'UNSET', changed_at: null, source: '' },
     created_at: '2026-12-01T12:00:00Z',
     updated_at: '2026-12-01T12:00:00Z',
     ...fields,

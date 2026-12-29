@@ -47,6 +47,8 @@ export function InventoryPage() {
   const stock = useResource(() => getStock())
   const [open, setOpen] = useState<Open>(null)
   const [message, setMessage] = useState('')
+  /** Cargamento recién registrado, para ofrecer el aviso junto al mensaje. */
+  const [registered, setRegistered] = useState<number | null>(null)
   const [version, setVersion] = useState(0)
 
   const levels = stockByProduct(stock.data ?? [])
@@ -56,9 +58,10 @@ export function InventoryPage() {
   const countable = list.filter((product) => showsStock(product, levelOf(product)))
 
   /** Tras cualquier operación: aviso, y stock y movimientos recargados. */
-  const changed = (text: string) => {
+  const changed = (text: string, shipment: number | null = null) => {
     setOpen(null)
     if (text) setMessage(text)
+    setRegistered(shipment)
     stock.reload()
     setVersion((value) => value + 1)
   }
@@ -108,7 +111,17 @@ export function InventoryPage() {
         {message && (
           <>
             <CheckCircle weight="bold" aria-hidden="true" />
-            <span>{message}</span>
+            <span>
+              {message}
+              {registered !== null && (
+                <>
+                  {' '}
+                  <Link className={styles.noticeLink} to={`/inventario/cargamentos/${registered}/aviso`}>
+                    Avisar a los clientes
+                  </Link>
+                </>
+              )}
+            </span>
           </>
         )}
       </p>
