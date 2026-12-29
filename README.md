@@ -317,7 +317,7 @@ API (app `whatsapp`, requiere sesión):
 | Variable | Uso |
 | :------- | :-- |
 | `WHATSAPP_SENDER` | `fake` (por defecto) registra los avisos sin llamar a Meta. `cloud` envía de verdad y exige las cinco siguientes: si falta alguna, Django no arranca y el log dice cuál |
-| `WHATSAPP_ACCESS_TOKEN` | Token permanente del usuario del sistema del portafolio de Meta |
+| `WHATSAPP_ACCESS_TOKEN` | Token del usuario del sistema del portafolio de Meta. Al generarlo, elegir que no venza: si vence, todos los avisos fallan. El vencimiento se revisa en el [depurador de tokens](https://developers.facebook.com/tools/debug/accesstoken/) |
 | `WHATSAPP_PHONE_NUMBER_ID` | Identificador del número del negocio |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | Identificador de la cuenta de WhatsApp Business |
 | `WHATSAPP_APP_SECRET` | Secreto de la app de Meta: verifica la firma del webhook |
@@ -371,6 +371,8 @@ Sirve para probar los envíos reales sin el número del negocio. Usa solo celula
    }
    override "https://$(envval REMOTE_HOST):8443/webhooks/whatsapp/"
    ```
+
+   Meta exige que la app esté [suscrita a la cuenta de WhatsApp Business](#webhook-de-whatsapp-en-meta) antes de aplicar el *override*.
 
 4. Crear un cliente de prueba con un celular autorizado y recorrer un pedido: confirmar, iniciar el reparto y entregar; luego cancelar otro pedido confirmado. Los avisos deben llegar al celular y el detalle debe mostrarlos entregados y leídos. Escribir al número de prueba: la respuesta automática debe llegar una sola vez.
 5. Al terminar, volver a `WHATSAPP_SENDER=fake` (y recrear `backend` y `worker`), quitar el *override* con `override ""` (en la misma terminal) y cerrar el Funnel:
@@ -474,6 +476,15 @@ En el panel de la app de Meta, **WhatsApp → Configuración → Webhook**, con 
 - URL de devolución de llamada: `https://tpvision.duckdns.org/webhooks/whatsapp/` (con la barra final).
 - Token de verificación: el mismo `WHATSAPP_VERIFY_TOKEN` del `.env` del servidor. Meta lo comprueba al guardar.
 - Suscribir el campo `messages`, que trae los estados de los avisos y los mensajes entrantes.
+- Suscribir la app a la cuenta de WhatsApp Business, una sola vez por cuenta. Sin esto, los avisos salen pero Meta no informa entregas ni mensajes entrantes. En la carpeta del `.env` que tiene las credenciales de esa cuenta:
+
+  ```bash
+  envval() { sed -n "s/^$1=//p" .env; }
+  curl -X POST "https://graph.facebook.com/v26.0/$(envval WHATSAPP_BUSINESS_ACCOUNT_ID)/subscribed_apps" \
+    -H "Authorization: Bearer $(envval WHATSAPP_ACCESS_TOKEN)"
+  ```
+
+  Con `GET` en la misma dirección (sin `-X POST`) se ven las apps suscritas.
 
 Luego hacer la [prueba de humo](#prueba-de-humo-en-producción).
 

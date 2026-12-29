@@ -200,11 +200,13 @@ Todas son de categoría *utility*, en idioma `es_CL` ("Español (CHL)"), con var
 
 | Plantilla | Texto |
 | :-------- | :---- |
-| `pedido_confirmado` | Hola {{nombre}}, tu pedido de {{bolsas}} de pellets quedó confirmado para el {{fecha}}, entre las {{hora_inicio}} y las {{hora_fin}} horas. Te avisaremos cuando salga a reparto. |
-| `pedido_en_reparto` | Hola {{nombre}}, tu pedido de {{bolsas}} de pellets salió a reparto y llegará hoy entre las {{hora_inicio}} y las {{hora_fin}} horas. |
-| `pedido_entregado` | Hola {{nombre}}, entregamos tu pedido de {{bolsas}} de pellets. Si notas algún problema con la entrega, escribe a este número. |
+| `pedido_confirmado` | Hola {{nombre}}!, tu pedido de {{bolsas}} de pellets quedó confirmado para el {{fecha}}, entre las {{hora_inicio}} y las {{hora_fin}} horas. Te avisaremos cuando salga a reparto. |
+| `pedido_en_reparto` | Hola {{nombre}}!, tu pedido de {{bolsas}} de pellets salió a reparto y llegará hoy entre las {{hora_inicio}} y las {{hora_fin}} horas. |
+| `pedido_entregado` | Hola {{nombre}}!, entregamos tu pedido de {{bolsas}} de pellets. Si notas algún problema con la entrega, escribe a este número. |
 | `pedido_reprogramado` | Hola {{nombre}}, hoy no pudimos entregar tu pedido de {{bolsas}} de pellets. Te contactaremos para acordar una nueva fecha de entrega. |
 | `pedido_cancelado` | Hola {{nombre}}, tu pedido de {{bolsas}} de pellets para el {{fecha}} fue cancelado. Si tienes dudas, escribe a este número y te indicaremos cómo contactarnos. |
+
+**Estado en Meta** (consultado el 2026-12-28): las 5 están aprobadas en la cuenta real del negocio, como *utility*, en `es_CL` y con variables con nombre. La tabla tiene los textos tal como quedaron aprobados: tres llevan "!" después del nombre, a diferencia de la versión inicial. Las variables no cambiaron.
 
 Los valores de las variables son estos:
 
