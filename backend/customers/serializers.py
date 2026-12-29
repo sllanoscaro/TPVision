@@ -57,6 +57,7 @@ class CustomerSerializer(serializers.ModelSerializer):
             "weekend_from",
             "weekend_to",
             "is_active",
+            "needs_review",
             "latitude",
             "longitude",
             "formatted_address",
@@ -124,6 +125,12 @@ class CustomerSerializer(serializers.ModelSerializer):
                 duplicate_phone_message(existing), code=DUPLICATE_PHONE_CODE
             )
         return phone
+
+    def validate_needs_review(self, value: bool) -> bool:
+        """La marca la pone solo el registro por WhatsApp; desde la API únicamente se quita."""
+        if value and not (self.instance is not None and self.instance.needs_review):
+            raise serializers.ValidationError("Un cliente solo queda por revisar al registrarse por WhatsApp.")
+        return value
 
     def validate(self, attrs):
         errors: dict[str, list[str]] = {}

@@ -9,14 +9,14 @@
 
 ## 2. Pedidos y clientes
 
-- [ ] 2.1 Agregar a `Order` los campos de la decisión 6 y los dos tipos de evento, con su migración. Verificar con `makemigrations --check` y pruebas de los valores de los pedidos existentes y de que `create_order` guarda el origen
-- [ ] 2.2 Subir `version` en `update_order`, y agregar en `orders.services` la aceptación y la corrección del cliente. Verificar con pruebas de:
+- [x] 2.1 Agregar a `Order` los campos de la decisión 6 y los dos tipos de evento, con su migración. Verificar con `makemigrations --check` y pruebas de los valores de los pedidos existentes y de que `create_order` guarda el origen
+- [x] 2.2 Subir `version` en `update_order`, y agregar en `orders.services` la aceptación y la corrección del cliente. Verificar con pruebas de:
   - cada campo que sube la versión, y la ubicación o un guardado sin cambios, que no la suben;
   - aceptar la versión vigente, repetirla y aceptar una anterior;
   - corregir en Pendiente y en otros estados, con el precio de las líneas existentes conservado;
   - una edición del administrador y una aceptación simultáneas, con dos conexiones
-- [ ] 2.3 Exponer origen y aceptación en la API de pedidos, y el filtro `source=whatsapp`. Verificar con pruebas de API, también del filtro combinado y de que el origen no se puede editar
-- [ ] 2.4 Agregar `needs_review` y el medio `WHATSAPP_FORM` a `customers`, y el filtro `review=pending` (decisión 11). Verificar con pruebas de que guardar la ficha conserva la marca, de que la API la quita y no la vuelve a poner, y de la búsqueda con el filtro
+- [x] 2.3 Exponer origen y aceptación en la API de pedidos, y el filtro `source=whatsapp`. Verificar con pruebas de API, también del filtro combinado y de que el origen no se puede editar
+- [x] 2.4 Agregar `needs_review` y el medio `WHATSAPP_FORM` a `customers`, y el filtro `review=pending` (decisión 11). Verificar con pruebas de que guardar la ficha conserva la marca, de que la API la quita y no la vuelve a poner, y de la búsqueda con el filtro
 
 ## 3. Mensajes interactivos
 

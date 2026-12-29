@@ -17,6 +17,19 @@ class OrderStatus(models.TextChoices):
     RESCHEDULED = "RESCHEDULED", "Reprogramado"
 
 
+class OrderSource(models.TextChoices):
+    ADMIN = "ADMIN", "Registrado por el administrador"
+    WHATSAPP = "WHATSAPP", "Hecho por el cliente en WhatsApp"
+
+
+class Acceptance(models.TextChoices):
+    """Si el cliente aceptó el pedido tal como está hoy. Se deriva, no se guarda."""
+
+    NONE = "NONE", "Sin aceptar"
+    CURRENT = "CURRENT", "Aceptado"
+    OUTDATED = "OUTDATED", "Aceptó una versión anterior"
+
+
 class OrderQuerySet(models.QuerySet):
     def with_totals(self):
         """Subtotal, bolsas y total calculados: nunca se guardan, así no se desincronizan."""
@@ -39,6 +52,20 @@ class Order(Located):
     # Descuento (negativo) o recargo (positivo), en pesos.
     adjustment = models.IntegerField("ajuste", default=0)
     is_paid = models.BooleanField(default=False)
+    # Quién hizo el pedido. No cambia al editarlo. `db_default` aquí y en
+    # `version`: la versión anterior de la app puede seguir creando pedidos.
+    source = models.CharField(
+        "origen",
+        max_length=10,
+        choices=OrderSource.choices,
+        default=OrderSource.ADMIN,
+        db_default=OrderSource.ADMIN,
+    )
+    # Sube cuando cambia algo que el cliente ve en el resumen (orders.services).
+    version = models.PositiveIntegerField(default=1, db_default=1)
+    # Última versión que el cliente aceptó con el botón del resumen de WhatsApp.
+    accepted_version = models.PositiveIntegerField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=OrderStatus.choices, default=OrderStatus.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
@@ -53,10 +80,22 @@ class Order(Located):
             models.CheckConstraint(condition=Q(status__in=OrderStatus.values), name="order_status_valid"),
             models.CheckConstraint(condition=window_is_valid("window"), name="order_window_valid"),
             models.CheckConstraint(condition=location_is_consistent(), name="order_location_consistent"),
+            models.CheckConstraint(condition=Q(source__in=OrderSource.values), name="order_source_valid"),
+            models.CheckConstraint(
+                condition=Q(accepted_version__isnull=True, accepted_at__isnull=True)
+                | Q(accepted_version__isnull=False, accepted_at__isnull=False, accepted_version__lte=F("version")),
+                name="order_acceptance_consistent",
+            ),
         ]
 
     def __str__(self) -> str:
         return f"Pedido #{self.pk}"
+
+    @property
+    def acceptance(self) -> str:
+        if self.accepted_version is None:
+            return Acceptance.NONE
+        return Acceptance.CURRENT if self.accepted_version == self.version else Acceptance.OUTDATED
 
 
 class OrderLine(models.Model):
@@ -79,6 +118,8 @@ class OrderEventKind(models.TextChoices):
     STATUS_CHANGE = "STATUS_CHANGE", "Cambio de estado"
     BAGS_ADDED = "BAGS_ADDED", "Bolsas agregadas"
     STOCK_SHORTAGE = "STOCK_SHORTAGE", "Stock insuficiente"
+    CUSTOMER_ACCEPTED = "CUSTOMER_ACCEPTED", "Aceptado por el cliente"
+    CUSTOMER_CORRECTED = "CUSTOMER_CORRECTED", "Corregido por el cliente"
 
 
 class ImmutableEventError(Exception):
@@ -93,7 +134,8 @@ class OrderEvent(models.Model):
     from_status = models.CharField(max_length=20, choices=OrderStatus.choices, null=True, blank=True)
     to_status = models.CharField(max_length=20, choices=OrderStatus.choices, null=True, blank=True)
     # BAGS_ADDED: las bolsas agregadas por producto. STOCK_SHORTAGE: la operación
-    # ("confirm" o "edit") y las bolsas faltantes por producto.
+    # ("confirm" o "edit") y las bolsas faltantes por producto. CUSTOMER_ACCEPTED: la
+    # versión. CUSTOMER_CORRECTED: la versión, y las líneas y la entrega de antes y después.
     detail = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
