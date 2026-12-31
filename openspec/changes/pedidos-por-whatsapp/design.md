@@ -58,7 +58,7 @@ El mensaje lleva un botón `cta_url` con `https://<PUBLIC_HOST>/pedir#<token>`. 
 
 ### 3. La página
 
-Ruta pública `/pedir`, fuera de `RequireAuth` y del menú. Está pensada primero para celular y usa los componentes de formulario actuales. Una sola pantalla, con tres secciones (consultado con `ui-ux-pro-max`: etiquetas visibles, teclado según el dato, error junto al campo y resumen de errores enfocable):
+Ruta pública `/pedir`, fuera de `RequireAuth` y del menú. Está pensada primero para celular y usa los componentes de formulario actuales. El usuario aprobó usar una página web en vez del formulario de Flows el 31 de diciembre de 2026. Una sola pantalla, con tres secciones (consultado con `ui-ux-pro-max`: etiquetas visibles, teclado según el dato, error junto al campo y resumen de errores enfocable):
 
 1. **"Tu pedido".** Todos los productos activos, con nombre, precio por bolsa y un campo numérico "Bolsas". Vacío o cero significa que no lo quiere.
 2. **"Entrega".** Fecha, desde mañana hasta 30 días después, y franja: 09:00 a 12:00, 12:00 a 15:00, 15:00 a 18:00 o 18:00 a 21:00, todos los días. El usuario aprobó las franjas y el rango el 29 de diciembre de 2026.
