@@ -1,14 +1,17 @@
-"""Pedidos hechos por el cliente: formulario, resumen, aceptación y corrección
+"""Pedidos hechos por el cliente: formulario web, resumen, aceptación y corrección
 (change pedidos-por-whatsapp)."""
 
 import json
+import threading
 from datetime import date, datetime, time, timedelta
+from io import StringIO
 from unittest import mock
 from zoneinfo import ZoneInfo
 
 import pytest
 from django.core.management import CommandError, call_command
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.test import Client
 from django.utils import timezone
 
 from customers.models import ConsentSource, Customer, ShipmentNotices
@@ -22,7 +25,6 @@ from whatsapp.models import (
     AutoReplyThrottle,
     Broadcast,
     DeliveryStatus as D,
-    InboundMessage,
     MessageKind as K,
     OrderForm,
     OutgoingMessage,
@@ -35,6 +37,7 @@ from .test_webhook import envelope, message_event
 
 PHONE = "+56912345678"
 LINK = "https://wa.me/56987654321"
+URL = "/api/order-form/"
 NOW = datetime(2027, 1, 4, 12, tzinfo=ZoneInfo("America/Santiago"))  # Lunes.
 WINDOW = "18:00-21:00"
 pytestmark = pytest.mark.django_db
@@ -81,14 +84,14 @@ def customer(make_customer):
 counter = iter(range(1, 10_000))
 
 
-def interactive(content, phone=PHONE, wamid=None):
+def interactive(content, phone=PHONE):
     webhook.process(
         envelope(
             {
                 "messages": [
                     {
                         "from": phone.removeprefix("+"),
-                        "id": wamid or f"wamid.in.{next(counter)}",
+                        "id": f"wamid.in.{next(counter)}",
                         "timestamp": str(int(timezone.now().timestamp())),
                         "type": "interactive",
                         "interactive": content,
@@ -103,11 +106,32 @@ def write(phone=PHONE):
     webhook.process(message_event(wamid=f"wamid.in.{next(counter)}", sender=phone.removeprefix("+")))
 
 
-def answer(form=None, *, phone=PHONE, wamid=None, **fields):
+def request(method, form=None, data=None, *, path=URL, client=None, token=None):
+    """Llama a la API pública como la página: sin sesión y solo con el token."""
+    client = client or Client(enforce_csrf_checks=True)
     form = form or OrderForm.objects.last()
-    data = {"token": str(form.token), "q1": "10", "date": "2027-01-08", "window": WINDOW, **fields}
-    reply = {"name": "flow", "body": "Sent", "response_json": json.dumps(data)}
-    interactive({"type": "nfm_reply", "nfm_reply": reply}, phone, wamid)
+    headers = {"X-Order-Token": token if token is not None else str(form.token)}
+    return client.generic(method, path, json_body(data), content_type="application/json", headers=headers)
+
+
+def json_body(data) -> str:
+    return "" if data is None else json.dumps(data)
+
+
+def opened(form=None) -> dict:
+    response = request("GET", form)
+    assert response.status_code == 200
+    return response.json()
+
+
+def answer(form=None, *, bags=10, status=201, **fields):
+    """Envía el formulario. `bags`: las del primer producto, o las de cada uno."""
+    if not isinstance(bags, dict):
+        bags = {str(Product.objects.order_by("pk").first().pk): bags}
+    data = {"quantities": bags, "date": "2027-01-08", "window": WINDOW, **fields}
+    response = request("POST", form, data)
+    assert response.status_code == status, response.content
+    return response.json()
 
 
 def tap(order, action, version=None, phone=PHONE):
@@ -117,11 +141,6 @@ def tap(order, action, version=None, phone=PHONE):
 
 def last() -> OutgoingMessage:
     return OutgoingMessage.objects.order_by("id").last()
-
-
-def flow_data(message=None) -> dict:
-    parameters = (message or last()).interactive["action"]["parameters"]
-    return json.loads(parameters["flow_action_payload"]["data"])
 
 
 @pytest.fixture
@@ -153,32 +172,26 @@ def test_la_base_rechaza_mensajes_incompletos(make_order):
 # --- Respuesta automática -----------------------------------------------------------
 
 
-def test_cliente_registrado_recibe_el_formulario(customer, pellet, oak):
+def test_quien_puede_pedir_recibe_el_enlace(pellet):
     write()
 
     reply = last()
-    parameters = reply.interactive["action"]["parameters"]
+    form = OrderForm.objects.get()
     assert reply.kind == K.AUTO_REPLY and LINK in reply.text and "toca el botón" in reply.text
-    assert (parameters["flow_cta"], parameters["flow_action_payload"]["screen"]) == ("Hacer un pedido", "PRODUCTS")
-    data = flow_data()
-    assert parameters["flow_token"] == data["token"] == str(OrderForm.objects.get().token)
-    assert (data["name1"], data["price1"], data["fee"]) == ("Pellet Sur 15 kg", "$4.500 por bolsa", "Despacho: $2.000")
-    assert [data[f"visible{n}"] for n in range(1, 11)] == [True, True] + [False] * 8
-    assert (data["min_date"], data["max_date"], data["more_visible"]) == ("2027-01-05", "2027-02-03", False)
-    assert [window["id"] for window in data["windows"]] == list(order_forms.WINDOWS)
-    assert (data["quantities"], data["delivery"]) == ({}, {})
-    assert "customer" not in data
-    assert "mode" not in parameters
+    assert reply.interactive == {
+        "type": "cta_url",
+        "action": {
+            "name": "cta_url",
+            "parameters": {
+                "display_text": "Hacer un pedido",
+                "url": f"http://localhost:5173/pedir#{form.token}",
+            },
+        },
+    }
+    assert (form.phone, form.order, form.expires_at) == (PHONE, None, NOW + timedelta(hours=23))
 
 
-def test_numero_nuevo_recibe_el_formulario_con_sus_datos(pellet, settings):
-    settings.WHATSAPP_NEW_CUSTOMER_FLOW_ID = "222"
-    write()
-    assert last().interactive["action"]["parameters"]["flow_id"] == "222"
-    assert flow_data()["customer"] == {}
-
-
-@pytest.mark.parametrize("case", ["desactivado", "extranjero", "sin productos", "sin configurar"])
+@pytest.mark.parametrize("case", ["desactivado", "extranjero", "sin productos", "apagado"])
 def test_solo_el_contacto(case, make_customer, make_product, settings):
     phone = PHONE
     make_product(is_active=case != "sin productos")
@@ -186,23 +199,31 @@ def test_solo_el_contacto(case, make_customer, make_product, settings):
         make_customer(phone=PHONE, is_active=False)
     if case == "extranjero":
         phone = "+5491122334455"
-    if case == "sin configurar":
+    if case == "apagado":
         settings.WHATSAPP_SENDER = "cloud"
-        settings.WHATSAPP_ORDER_FLOW_ID = "111"
-        settings.WHATSAPP_NEW_CUSTOMER_FLOW_ID = ""
     write(phone)
     assert last().interactive is None
     assert last().text.startswith("Hola, este número solo envía avisos automáticos. Para hacer un pedido o cualquier")
     assert not OrderForm.objects.exists()
 
 
-def test_con_cloud_configurado_y_en_borrador(customer, pellet, settings):
+def test_con_cloud_encendido_y_la_direccion_publica(customer, pellet, settings):
     settings.WHATSAPP_SENDER = "cloud"
-    settings.WHATSAPP_ORDER_FLOW_ID, settings.WHATSAPP_NEW_CUSTOMER_FLOW_ID = "111", "222"
-    settings.WHATSAPP_FLOW_MODE = "draft"
+    settings.WHATSAPP_ORDERS_ENABLED = True
+    settings.PUBLIC_URL = "https://pellet.example"
     write()
-    parameters = last().interactive["action"]["parameters"]
-    assert (parameters["flow_id"], parameters["mode"]) == ("111", "draft")
+    url = last().interactive["action"]["parameters"]["url"]
+    assert url == f"https://pellet.example/pedir#{OrderForm.objects.get().token}"
+
+
+@pytest.mark.parametrize(("hours", "replies"), [(22.9, 1), (23.1, 2)])
+def test_con_el_enlace_vencido_responde_otra_vez(customer, pellet, clock, hours, replies):
+    write()
+    clock.return_value = NOW + timedelta(hours=hours)
+    write()
+    write()
+    assert OutgoingMessage.objects.filter(kind=K.AUTO_REPLY).count() == replies
+    assert opened()["status"] == "open"
 
 
 def test_sin_contacto_no_se_ofrece_el_formulario(customer, pellet):
@@ -235,45 +256,126 @@ def test_contestar_un_aviso_de_cargamento_ignora_el_limite(customer, pellet, clo
 # --- Datos del formulario --------------------------------------------------------------
 
 
-def test_mas_de_diez_productos(customer, make_product):
+def test_formulario_de_un_cliente_registrado(customer, pellet, oak):
+    write()
+    state = opened()
+    assert (state["status"], state["correction"], state["contact_url"]) == ("open", False, LINK)
+    form = state["form"]
+    assert form["products"] == [
+        {"id": pellet.pk, "label": "Pellet Sur 15 kg", "unit_price": 4500, "quantity": None},
+        {"id": oak.pk, "label": "Roble 15 kg", "unit_price": 6000, "quantity": None},
+    ]
+    assert (form["delivery_fee"], form["adjustment"], form["new_customer"]) == (2000, 0, False)
+    assert (form["first_date"], form["last_date"]) == ("2027-01-05", "2027-02-03")
+    assert [window["id"] for window in form["windows"]] == list(order_forms.WINDOWS)
+    assert (form["date"], form["window"], form["order_id"]) == ("", "", None)
+
+
+def test_un_numero_nuevo_debe_indicar_sus_datos(pellet):
+    write()
+    assert opened()["form"]["new_customer"] is True
+
+
+def test_no_revela_los_datos_del_cliente(placed, customer):
+    first = OrderForm.objects.get()
+    tap(placed, "correct")
+    for form in (first, OrderForm.objects.last()):
+        body = request("GET", form).content.decode()
+        for private in (customer.name, customer.address, PHONE, PHONE.removeprefix("+")):
+            assert private not in body
+
+
+def test_se_ofrecen_todos_los_productos(customer, make_product):
     for n in range(12):
         make_product(brand=f"Marca {n:02}")
     write()
-    data = flow_data()
-    assert data["name10"] == "Marca 09 15 kg" and data["visible10"] and data["more_visible"]
-    assert len(OrderForm.objects.get().products) == 10
+    assert len(opened()["form"]["products"]) == 12
 
 
 def test_el_dia_cambia_a_medianoche_en_chile(customer, pellet, clock):
     # 23:30 del 4 de enero en Chile ya es 5 de enero en UTC.
     clock.return_value = NOW.replace(hour=23, minute=30)
     write()
-    assert flow_data()["min_date"] == "2027-01-05"
+    assert opened()["form"]["first_date"] == "2027-01-05"
 
 
-def test_formulario_de_correccion(placed, pellet, oak, make_product):
+def test_formulario_de_correccion(placed, pellet, oak):
     services.update_order(
         placed.pk,
-        {"lines": [{"product": oak, "quantity": 3}], "window_from": time(10), "window_to": time(13), "delivery_fee": 0},
+        {
+            "lines": [{"product": oak, "quantity": 3}], "window_from": time(10), "window_to": time(13),
+            "delivery_fee": 0, "adjustment": -500,
+        },
     )
     Product.objects.filter(pk=oak.pk).update(is_active=False, unit_price=9000)
     placed.refresh_from_db()
     tap(placed, "correct")
 
-    assert last().interactive["action"]["parameters"]["flow_cta"] == "Abrir formulario"
-    data = flow_data()
+    assert last().kind == K.ORDER_FORM and f"pedido #{placed.pk}" in last().text and LINK in last().text
+    assert last().interactive["action"]["parameters"]["display_text"] == "Abrir formulario"
+    state = opened()
+    form = state["form"]
+    assert state["correction"] and form["order_id"] == placed.pk and not form["new_customer"]
     # Primero lo que ya está en el pedido, con su precio, aunque se haya desactivado.
-    assert (data["name1"], data["price1"], data["name2"]) == ("Roble 15 kg", "$6.000 por bolsa", "Pellet Sur 15 kg")
-    assert data["quantities"] == {"q1": "3"}
-    assert data["delivery"] == {"date": "2027-01-08", "window": "10:00-13:00"}
-    assert {"id": "10:00-13:00", "title": "10:00 a 13:00"} in data["windows"] and len(data["windows"]) == 5
-    assert data["fee"] == "Despacho: $0"
+    assert [(p["label"], p["unit_price"], p["quantity"]) for p in form["products"]] == [
+        ("Roble 15 kg", 6000, 3), ("Pellet Sur 15 kg", 4500, None),
+    ]
+    assert (form["date"], form["window"]) == ("2027-01-08", "10:00-13:00")
+    assert {"id": "10:00-13:00", "title": "10:00 a 13:00"} in form["windows"] and len(form["windows"]) == 5
+    assert (form["delivery_fee"], form["adjustment"]) == (0, -500)
+
+    # Y se puede guardar con ese producto y esa franja.
+    answer(bags={str(oak.pk): "4"}, window="10:00-13:00")
+    assert placed.lines.get().quantity == 4
 
 
 def test_una_fecha_que_ya_paso_queda_vacia(placed, clock):
     clock.return_value = NOW + timedelta(days=5)
     tap(placed, "correct")
-    assert flow_data()["delivery"] == {"window": WINDOW}
+    form = opened()["form"]
+    assert (form["date"], form["window"]) == ("", WINDOW)
+
+
+# --- Acceso con el enlace -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("token", ["", "x", "11111111-1111-1111-1111-111111111111"])
+def test_un_enlace_desconocido_no_muestra_nada(customer, pellet, token, api):
+    write()
+    # Tampoco con la sesión del administrador (`api`) abierta en ese navegador.
+    for client in (None, api):
+        for method, path in (("GET", URL), ("POST", URL), ("POST", f"{URL}another/")):
+            response = request(method, data={}, path=path, token=token, client=client)
+            assert response.status_code == 404
+            assert response.json() == {"status": "unknown", "contact_url": LINK}
+            assert response["Cache-Control"] == "no-store"
+
+
+def test_el_enlace_no_abre_el_resto_de_la_api(placed):
+    for path in ("/api/me/", "/api/orders/", f"/api/orders/{placed.pk}/", "/api/customers/"):
+        assert request("GET", path=path).status_code == 401
+
+
+def test_no_usa_cookies(customer, pellet):
+    write()
+    response = request("GET")
+    assert not response.cookies and response["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize("case", ["apagado", "sin productos", "desactivado"])
+def test_un_enlace_enviado_no_crea_pedidos_si_ya_no_puede_pedir(customer, pellet, settings, case):
+    write()
+    code, expected = 409, "unavailable"
+    if case == "apagado":
+        settings.WHATSAPP_SENDER = "cloud"
+        code, expected = 404, "unknown"
+    elif case == "sin productos":
+        Product.objects.update(is_active=False)
+    else:
+        Customer.objects.update(is_active=False)
+    assert request("GET").json()["status"] == expected
+    assert answer(status=code)["status"] == expected
+    assert not Order.objects.exists()
 
 
 # --- Pedido nuevo -----------------------------------------------------------------------
@@ -301,9 +403,10 @@ def test_pedido_de_un_cliente_registrado(placed, customer, pellet):
         {"id": f"order:{placed.pk}:accept:1", "title": "Es correcto"},
         {"id": f"order:{placed.pk}:correct:1", "title": "Corregir"},
     ]
-    inbound = InboundMessage.objects.get(type="interactive")
-    assert inbound.data["q1"] == "10" and inbound.order_form.used_at
-    assert OutgoingMessage.objects.count() == 2  # El formulario y el resumen.
+    form = OrderForm.objects.get()
+    assert form.data == {"quantities": {str(pellet.pk): 10}, "date": "2027-01-08", "window": WINDOW}
+    assert (form.result, form.used_at) == (placed, NOW)
+    assert OutgoingMessage.objects.count() == 2  # El enlace y el resumen.
 
 
 NEW = {"name": " Luis Soto ", "address": "Los Aromos 45", "commune": "PLC"}
@@ -321,7 +424,8 @@ def test_pedido_de_un_cliente_nuevo(pellet, notices):
     assert customer.needs_review and customer.location_status == "PENDING"
     order = Order.objects.get()
     assert (order.customer, order.location_status) == (customer, "PENDING")
-    assert InboundMessage.objects.get(type="interactive").customer == customer
+    data = OrderForm.objects.get().data
+    assert (data["name"], data["notices"]) == ("Luis Soto", notices)
     if notices:
         assert customer.shipment_notices == ShipmentNotices.GRANTED
         assert customer.shipment_notices_source == ConsentSource.WHATSAPP_FORM
@@ -358,102 +462,165 @@ def test_registrado_por_otra_solicitud_a_la_vez(pellet, make_customer):
 
 def test_datos_invalidos_de_un_cliente_nuevo(pellet):
     write()
-    answer(**{**NEW, "name": "  ", "commune": "VILCUN"})
+    errors = answer(**{**NEW, "name": "  ", "address": None, "commune": "VILCUN"}, status=400)
+    assert errors == {
+        "name": ["Escribe tu nombre."],
+        "address": ["Escribe tu dirección, con calle y número."],
+        "commune": ["Elige tu comuna."],
+    }
     assert not Customer.objects.exists() and not Order.objects.exists()
-    assert "Revisa tu nombre. Elige Temuco o Padre Las Casas." in last().text
-    assert flow_data()["customer"] == {"address": "Los Aromos 45"}
-    assert flow_data()["quantities"] == {"q1": "10"}
+    answer(**NEW)  # El mismo enlace sigue sirviendo.
+    assert Order.objects.count() == 1
 
 
-def test_evento_repetido(customer, pellet):
+def test_un_envio_repetido_muestra_el_mismo_pedido(customer, pellet):
     write()
-    answer(wamid="wamid.x")
-    answer(wamid="wamid.x")
+    first = answer()
+    order = Order.objects.get()
+    assert first == {
+        "contact_url": LINK, "correction": False, "status": "used",
+        "order": {"id": order.pk, "total": 47000}, "can_order_again": True,
+    }
+    assert answer(bags=50, status=200) == first == opened()
     assert Order.objects.count() == 1
     assert OutgoingMessage.objects.filter(kind=K.ORDER_SUMMARY).count() == 1
 
 
-def test_formulario_usado_dos_veces(placed):
-    answer(OrderForm.objects.first())
+@pytest.mark.django_db(transaction=True)
+def test_dos_envios_a_la_vez_crean_un_pedido(make_customer, make_product):
+    make_customer(phone=PHONE)
+    product = make_product()
+    form = order_forms.create_form(PHONE)
+    barrier, codes = threading.Barrier(2), []
+
+    def send():
+        try:
+            barrier.wait(timeout=10)
+            data = {"quantities": {str(product.pk): 5}, "date": "2027-01-08", "window": WINDOW}
+            codes.append(request("POST", form, data).status_code)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=send) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=20)
+    assert sorted(codes) == [200, 201]
     assert Order.objects.count() == 1
-    assert last().kind == K.ORDER_FORM and last().text.startswith("Ya recibimos ese formulario. Si quieres")
-    answer()  # El nuevo sí sirve.
+    assert OutgoingMessage.objects.filter(kind=K.ORDER_SUMMARY).count() == 1
+
+
+def test_hacer_otro_pedido(placed, clock):
+    first = OrderForm.objects.get()
+    clock.return_value = NOW + timedelta(hours=1)
+    tokens = {request("POST", first, path=f"{URL}another/").json()["token"] for _ in range(2)}
+    second = OrderForm.objects.get(token=tokens.pop())
+    assert not tokens  # Repetir el toque entrega el mismo enlace.
+    assert (second.phone, second.expires_at) == (PHONE, first.expires_at)
+    assert OutgoingMessage.objects.count() == 2  # Sin mensajes nuevos.
+    answer(second)
     assert Order.objects.count() == 2
 
 
-def test_formulario_vencido(customer, pellet, clock):
-    write()
-    clock.return_value = NOW + timedelta(days=5)
-    answer(date="2027-01-15")
-    assert not Order.objects.exists()
-    assert last().kind == K.ORDER_FORM and "venció" in last().text
+def test_no_hay_otro_pedido_desde_un_enlace_sin_usar_vencido_o_de_correccion(placed, clock):
+    first = OrderForm.objects.get()
+    tap(placed, "correct")
+    correction = OrderForm.objects.last()
+    another = f"{URL}another/"
+    assert request("POST", correction, path=another).status_code == 409  # Sin usar.
+    assert answer(correction, bags=12)["can_order_again"] is False
+    assert request("POST", correction, path=another).status_code == 409
+    clock.return_value = NOW + timedelta(hours=23)
+    assert opened(first)["can_order_again"] is False
+    assert request("POST", first, path=another).status_code == 409
+    assert OrderForm.objects.count() == 2
 
 
-@pytest.mark.parametrize("case", ["token", "sin token", "otro número"])
-def test_formulario_desconocido_o_de_otro_numero(customer, pellet, case):
+def test_enlace_vencido(customer, pellet, clock):
     write()
-    fields = {"token": "11111111-1111-1111-1111-111111111111" if case == "token" else "x"}
-    answer(**({} if case == "otro número" else fields), phone="+56911112222" if case == "otro número" else PHONE)
+    clock.return_value = NOW + timedelta(hours=23)
+    assert opened() == {"contact_url": LINK, "correction": False, "status": "expired"}
+    assert answer(status=409)["status"] == "expired"
     assert not Order.objects.exists()
-    assert last().kind == K.ORDER_REPLY and LINK in last().text
-    assert OrderForm.objects.get().used_at is None
+
+
+BAGS = "Escribe un número entero, hasta 999 bolsas."
+NO_BAGS = "Indica cuántas bolsas quieres de al menos un producto."
 
 
 @pytest.mark.parametrize(
-    ("fields", "problem", "kept"),
+    "value", ["2.5", "-3", "1000", "diez", "٣", 2.5, True, [1], "9" * 5000],
+    ids=["decimal", "negativo", "muchas", "texto", "otros dígitos", "número decimal", "booleano", "lista", "largo"],
+)
+def test_bolsas_que_no_valen(customer, pellet, value):
+    write()
+    assert answer(bags=value, status=400) == {"quantities": {str(pellet.pk): [BAGS]}}
+    assert not Order.objects.exists() and OrderForm.objects.get().used_at is None
+
+
+@pytest.mark.parametrize("bags", ["", "0", None, {}, {"x": 5}])
+def test_sin_bolsas(customer, pellet, bags):
+    write()
+    assert answer(bags=bags, status=400) == {"quantities": [NO_BAGS]}
+
+
+@pytest.mark.parametrize(
+    ("fields", "field"),
     [
-        ({"q1": ""}, "No indicaste cuántas bolsas quieres.", {}),
-        ({"q1": "0"}, "No indicaste cuántas bolsas quieres.", {}),
-        ({"q1": "2.5"}, "Las bolsas deben ser un número entero, hasta 999 por producto.", {}),
-        ({"q1": "-3"}, "Las bolsas deben ser", {}),
-        ({"q1": "1000", "q2": "4"}, "Las bolsas deben ser", {"q2": "4"}),
-        ({"date": "2027-01-04"}, "La fecha de entrega ya no está disponible.", {"q1": "10"}),
-        ({"date": "2027-02-04"}, "La fecha de entrega ya no está disponible.", {"q1": "10"}),
-        ({"window": "10:00-13:00"}, "Falta elegir un horario de entrega.", {"q1": "10"}),
+        ({"date": "2027-01-04"}, "date"),
+        ({"date": "2027-02-04"}, "date"),
+        ({"date": "mañana"}, "date"),
+        ({"date": None}, "date"),
+        ({"window": "10:00-13:00"}, "window"),
+        ({"window": ["x"]}, "window"),
     ],
 )
-def test_datos_que_no_valen(customer, pellet, oak, fields, problem, kept):
+def test_entrega_que_no_vale(customer, pellet, fields, field):
     write()
-    answer(**fields)
+    assert set(answer(**fields, status=400)) == {field}
     assert not Order.objects.exists()
-    assert last().kind == K.ORDER_FORM
-    assert last().text.startswith("No registramos el pedido. ") and problem in last().text
-    data = flow_data()
-    assert data["quantities"] == kept
-    assert ("date" in data["delivery"], "window" in data["delivery"]) == ("date" not in fields, "window" not in fields)
 
 
-def test_un_numero_tambien_vale_como_bolsas(customer, pellet):
+@pytest.mark.parametrize("data", [None, [], "x", {"quantities": "x"}])
+def test_un_cuerpo_cualquiera_no_crea_un_pedido(customer, pellet, data):
     write()
-    answer(q1=12.0)
-    assert Order.objects.get().lines.get().quantity == 12
+    assert request("POST", data=data).status_code == 400
+    assert not Order.objects.exists()
 
 
 def test_producto_desactivado_entretanto(customer, pellet, oak):
     write()
     Product.objects.filter(pk=pellet.pk).update(is_active=False)
-    answer(q2="4")
-    assert not Order.objects.exists()
-    assert "Pellet Sur 15 kg ya no está disponible." in last().text
-    assert (flow_data()["name1"], flow_data()["quantities"]) == ("Roble 15 kg", {"q1": "4"})
+    errors = answer(bags={str(pellet.pk): 10, str(oak.pk): 4, "99999": 1}, status=400)
+    assert errors == {
+        "quantities": {
+            str(pellet.pk): ["Pellet Sur 15 kg ya no está disponible. Deja sus bolsas en 0."],
+            "99999": ["Este producto ya no está disponible. Deja sus bolsas en 0."],
+        }
+    }
+    answer(bags={str(pellet.pk): 0, str(oak.pk): "4"})
+    assert Order.objects.get().lines.get().product == oak
 
 
 def test_cuarto_pedido_pendiente(customer, pellet):
-    write()
     for _ in range(3):
-        answer()
-        order_forms.queue_form(PHONE, customer, "x")
-    answer()
+        answer(order_forms.create_form(PHONE))
+    fourth = order_forms.create_form(PHONE)
+    body = answer(fourth, status=409)
+    assert body["code"] == "limit" and "3 pedidos por confirmar" in body["detail"]
     assert Order.objects.count() == 3
-    assert last().kind == K.ORDER_REPLY and "3 pedidos por confirmar" in last().text
+    # Cuando se confirma uno, el mismo enlace sirve.
+    services.transition(Order.objects.first().pk, S.CONFIRMED)
+    answer(fourth)
+    assert Order.objects.count() == 4
 
 
 def test_precio_que_cambio_con_el_formulario_abierto(customer, pellet):
     write()
     Product.objects.update(unit_price=5000)
-    answer()
-    order = Order.objects.with_totals().get()
-    assert order.total == 52000 and "Total: $52.000" in last().text
+    assert answer()["order"]["total"] == 52000
+    assert "Total: $52.000" in last().text
 
 
 # --- Resumen ------------------------------------------------------------------------------
@@ -554,7 +721,7 @@ def test_un_boton_desconocido_es_un_mensaje_cualquiera(customer):
 def test_corregir_bolsas_y_productos(placed, pellet, oak):
     tap(placed, "accept")
     tap(placed, "correct")
-    answer(q1="", q2="5", date="2027-01-09")
+    answer(bags={str(pellet.pk): "", str(oak.pk): "5"}, date="2027-01-09")
     placed.refresh_from_db()
     assert list(placed.lines.values_list("product", "quantity")) == [(oak.pk, 5)]
     assert (placed.status, placed.version, placed.acceptance) == (S.PENDING, 2, Acceptance.OUTDATED)
@@ -574,44 +741,46 @@ def test_corregir_sin_cambios(placed):
 
 def test_correccion_con_datos_invalidos(placed):
     tap(placed, "correct")
-    answer(q1="")
+    answer(bags="", status=400)
     placed.refresh_from_db()
-    assert placed.version == 1
-    assert last().text.startswith("No registramos el cambio.") and OrderForm.objects.last().order == placed
+    assert placed.version == 1 and opened()["status"] == "open"
 
 
 @pytest.mark.parametrize("status", [S.CONFIRMED, S.CANCELLED])
 def test_confirmado_o_cancelado_mientras_corregia(placed, status):
     tap(placed, "correct")
     services.transition(placed.pk, status)
-    answer(q1="50")
-    placed.refresh_from_db()
+    sent = OutgoingMessage.objects.count()
+    assert answer(bags=50, status=409)["status"] == "closed" == opened()["status"]
     assert placed.lines.get().quantity == 10
-    assert last().kind == K.ORDER_REPLY and LINK in last().text
+    assert OutgoingMessage.objects.count() == sent
 
 
 def test_modificado_mientras_corregia(placed, pellet):
     tap(placed, "correct")
     services.update_order(placed.pk, {"lines": [{"product": pellet, "quantity": 7}]})
-    answer(q1="50")
+    for _ in range(2):
+        assert answer(bags=50, status=409)["status"] == "changed" == opened()["status"]
     assert placed.lines.get().quantity == 7
+    # Recibe el resumen vigente una sola vez, aunque insista.
     assert last().text.startswith("Tu pedido cambió") and "7 bolsas" in last().text
+    assert OutgoingMessage.objects.filter(kind=K.ORDER_SUMMARY).count() == 2
 
 
-def test_correccion_usada_dos_veces_reenvia_el_resumen(placed):
+def test_el_pedido_paso_a_otro_celular_mientras_corregia(placed):
+    tap(placed, "correct")
+    Customer.objects.update(phone="+56911112222")
+    assert answer(bags=50, status=409)["status"] == "closed"
+    assert placed.lines.get().quantity == 10
+
+
+def test_correccion_repetida(placed):
     tap(placed, "correct")
     form = OrderForm.objects.last()
-    answer(form, q1="12")
-    answer(form, q1="50")
+    body = answer(form, bags=12)
+    assert body["correction"] and body["order"] == {"id": placed.pk, "total": 56000}
+    assert answer(form, bags=50, status=200) == body
     assert placed.lines.get().quantity == 12
-    assert last().kind == K.ORDER_SUMMARY and last().text.startswith("Ese formulario ya no vale.")
-
-
-def test_un_pedido_con_mas_de_diez_productos_no_se_corrige_aqui(placed, make_product):
-    services.update_order(placed.pk, {"lines": [{"product": make_product(), "quantity": 1} for _ in range(11)]})
-    placed.refresh_from_db()
-    tap(placed, "correct")
-    assert last().kind == K.ORDER_REPLY and LINK in last().text
 
 
 def test_sin_contacto_los_mensajes_salen_sin_enlace(placed):
@@ -629,7 +798,7 @@ def test_el_resumen_se_envia_antes_que_el_aviso_de_confirmacion(placed):
     transient = SendResult(transient=True, error_code="130429", reason="x")
     sender = RecordingSender(SendResult(wamid="a"), transient)
     sending.run_once(sender)
-    assert [call[1] for call in sender.calls] == ["flow", "button"]
+    assert [call[1] for call in sender.calls] == ["cta_url", "button"]
     assert sending.run_once(sender) == 0  # La confirmación espera el reintento del resumen.
     OutgoingMessage.objects.filter(status=D.PENDING).update(next_attempt_at=NOW - timedelta(seconds=1))
     sending.run_once(sender)
@@ -637,22 +806,23 @@ def test_el_resumen_se_envia_antes_que_el_aviso_de_confirmacion(placed):
     assert [call[1] for call in sender.calls[2:]] == ["button", "pedido_confirmado"]
 
 
-def test_si_meta_rechaza_el_formulario_sale_el_texto_una_vez(customer, pellet):
+def test_si_meta_rechaza_el_boton_sale_el_enlace_escrito_una_vez(customer, pellet):
     write()
-    blocked = SendResult(error_code="132068", reason="Meta bloqueó el formulario de pedido.")
-    sending.run_once(RecordingSender(blocked))
-    form, text = OutgoingMessage.objects.order_by("id")
-    assert (form.status, text.kind, text.interactive) == (D.FAILED, K.AUTO_REPLY, None)
-    assert text.text.endswith(LINK) and "toca el botón" not in text.text
-    sending.run_once(RecordingSender(blocked))
+    rejected = SendResult(error_code="131009", reason="Parámetro no válido.")
+    sending.run_once(RecordingSender(rejected))
+    button, text = OutgoingMessage.objects.order_by("id")
+    assert (button.status, text.kind, text.interactive) == (D.FAILED, K.AUTO_REPLY, None)
+    assert order_forms.form_url(OrderForm.objects.get()) in text.text and text.text.endswith(LINK)
+    assert "toca el botón" not in text.text
+    sending.run_once(RecordingSender(rejected))
     assert OutgoingMessage.objects.count() == 2
 
 
-def test_rechazo_de_un_formulario_de_correccion(placed):
+def test_rechazo_del_boton_de_una_correccion(placed):
     sending.run_once(RecordingSender())
     tap(placed, "correct")
-    sending.run_once(RecordingSender(SendResult(error_code="139000", reason="x")))
-    assert last().text == f"No pudimos enviarte el formulario. Escríbenos aquí y te ayudamos: {LINK}"
+    sending.run_once(RecordingSender(SendResult(error_code="100", reason="x")))
+    assert last().text.endswith(order_forms.form_url(OrderForm.objects.last())) and LINK in last().text
 
 
 def test_un_celular_que_no_recibe_mensajes_no_genera_otro(customer, pellet):
@@ -682,14 +852,19 @@ def test_simular_un_pedido_completo(webhook_url, make_product, clock):  # noqa: 
     def simulate(*args):
         call_command("whatsapp_simulate", "--url", webhook_url, *args)
 
+    def link():
+        out = StringIO()
+        call_command("whatsapp_simulate", "form", "9 1234 5678", stdout=out)
+        return OrderForm.objects.get(token=out.getvalue().strip().partition("/pedir#")[2])
+
     with pytest.raises(CommandError, match="No hay un formulario"):
-        simulate("form", "9 1234 5678")
+        link()
+    day = (timezone.localdate() + timedelta(days=2)).isoformat()
     simulate("message", "9 1234 5678", "Hola")
-    simulate("form", "9 1234 5678", "--bags", "10", "--name", "Luis Soto", "--notices")
+    answer(link(), **NEW, date=day)
     order = Order.objects.get()
-    assert (order.customer.name, order.lines.get().quantity) == ("Luis Soto", 10)
     simulate("tap", "9 1234 5678", "correct")
-    simulate("form", "9 1234 5678", "--bags", "15")
+    answer(link(), bags=15, date=day)
     simulate("tap", "9 1234 5678", "accept")
     order.refresh_from_db()
     assert (order.lines.get().quantity, order.version, order.acceptance) == (15, 2, Acceptance.CURRENT)

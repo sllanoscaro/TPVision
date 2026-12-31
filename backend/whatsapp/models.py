@@ -4,7 +4,7 @@ avisos-de-pedidos-whatsapp).
 `OutgoingMessage` es a la vez el registro que ve el administrador y la cola que
 consume `manage.py whatsapp_worker`. `InboundMessage` guarda lo que escriben los
 clientes; `AutoReplyThrottle` limita la respuesta automática a una cada 24 horas
-por número. `OrderForm` recuerda qué se ofreció en cada formulario de pedido.
+por número. `OrderForm` es el enlace personal a un formulario web de pedido.
 """
 
 import uuid
@@ -32,7 +32,7 @@ class MessageKind(models.TextChoices):
 # Mensajes de un envío masivo, con plantilla de marketing.
 BROADCAST_KINDS = (MessageKind.SHIPMENT_NOTICE, MessageKind.INVITATION)
 # Respuestas de texto libre a quien escribió o tocó un botón. Pueden llevar además
-# un formulario o botones en `interactive`.
+# botones o un enlace en `interactive`.
 REPLY_KINDS = (
     MessageKind.AUTO_REPLY,
     MessageKind.CONSENT_REPLY,
@@ -105,7 +105,7 @@ class OutgoingMessage(models.Model):
     params = models.JSONField(default=dict, blank=True)
     # Solo respuestas: el texto libre.
     text = models.TextField(blank=True)
-    # Botones o formulario que acompañan al texto, con el formato de Meta y sin el cuerpo.
+    # Botones o enlace que acompañan al texto, con el formato de Meta y sin el cuerpo.
     interactive = models.JSONField(null=True, blank=True)
     # Destinatario +569XXXXXXXX. En los avisos se toma del cliente justo antes de
     # enviar; en las respuestas, es quien escribió.
@@ -197,8 +197,6 @@ class InboundMessage(models.Model):
     # Tipo según Meta: text, image, audio, sticker, location, etc.
     type = models.CharField(max_length=30)
     text = models.TextField(blank=True)
-    # Respuesta de un formulario: los datos tal como los envió el cliente.
-    data = models.JSONField(null=True, blank=True)
     sent_at = models.DateTimeField()
     received_at = models.DateTimeField(auto_now_add=True)
 
@@ -210,23 +208,24 @@ class InboundMessage(models.Model):
 
 
 class OrderForm(models.Model):
-    """Un formulario de pedido enviado a un número. Vale para una sola respuesta."""
+    """Enlace personal al formulario web de pedido, enviado a un número. Vale para un
+    solo pedido o corrección, hasta que vence."""
 
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     phone = models.CharField(max_length=20)
     # Solo en una corrección: el pedido y la versión que el cliente estaba viendo.
     order = models.ForeignKey(Order, on_delete=models.CASCADE, null=True, blank=True, related_name="whatsapp_forms")
     order_version = models.PositiveIntegerField(null=True, blank=True)
-    # Ids de los productos, en el orden en que se mostraron: la respuesta trae posiciones.
-    products = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
-    inbound = models.OneToOneField(
-        InboundMessage, on_delete=models.SET_NULL, null=True, blank=True, related_name="order_form"
-    )
+    # Lo que pidió el cliente, ya validado, y el pedido que resultó.
+    data = models.JSONField(null=True, blank=True)
+    result = models.ForeignKey(Order, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:
         ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["phone"], name="order_form_phone_idx")]
         constraints = [
             models.CheckConstraint(
                 condition=Q(order__isnull=True, order_version__isnull=True)

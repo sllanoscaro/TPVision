@@ -4,13 +4,13 @@ WHATSAPP_APP_SECRET, para probar sin Meta (ver README, "Avisos por WhatsApp").
   python manage.py whatsapp_simulate status <wamid|#pedido> delivered|read|failed
   python manage.py whatsapp_simulate message <celular> "<texto>"
   python manage.py whatsapp_simulate button <wamid>
-  python manage.py whatsapp_simulate form <celular> [--bags 10,0,5] [--date AAAA-MM-DD] [--window 18:00-21:00]
+  python manage.py whatsapp_simulate form <celular>
   python manage.py whatsapp_simulate tap <celular> accept|correct
 
 `button` toca el botón de un aviso de cargamento o de una invitación enviados.
 `#<pedido>` toma el último aviso enviado de ese pedido.
-`form` responde el último formulario de pedido enviado a ese celular, y `tap` toca un
-botón de su último resumen.
+`form` no envía nada: muestra el enlace del último formulario de pedido de ese celular,
+para abrirlo en el navegador. `tap` toca un botón de su último resumen.
 """
 
 import json
@@ -25,8 +25,7 @@ from django.core.management.base import BaseCommand, CommandError
 from customers.normalization import InvalidMobileError, normalize_cl_mobile
 from whatsapp.broadcasts import TEMPLATES
 from whatsapp.models import MessageKind, OrderForm, OutgoingMessage
-from whatsapp.order_flows import slot_names
-from whatsapp.order_forms import Prefill, date_range, order_prefill
+from whatsapp.order_forms import form_url
 from whatsapp.views import signature_for
 
 DEFAULT_URL = "http://localhost:8000/webhooks/whatsapp/"
@@ -64,21 +63,17 @@ class Command(BaseCommand):
         button = events.add_parser("button", help="Toque del botón de un aviso de cargamento o de una invitación.")
         button.add_argument("target", help="wamid del mensaje enviado.")
 
-        form = events.add_parser("form", help="Respuesta del último formulario de pedido enviado a un celular.")
+        form = events.add_parser("form", help="Muestra el enlace del último formulario enviado a un celular.")
         form.add_argument("phone", help="Celular del cliente.")
-        form.add_argument("--bags", help="Bolsas por producto, en el orden del formulario, p. ej. 10,0,5.")
-        form.add_argument("--date", help="Fecha de entrega (por defecto, la del pedido o mañana).")
-        form.add_argument("--window", help="Franja (por defecto, la del pedido o 09:00-12:00).")
-        form.add_argument("--name", default="Cliente Simulado")
-        form.add_argument("--address", default="Av. Alemania 0123")
-        form.add_argument("--commune", choices=["TEMUCO", "PLC"], default="TEMUCO")
-        form.add_argument("--notices", action="store_true", help="Acepta avisos de cargamento.")
 
         tap = events.add_parser("tap", help="Toque de un botón del último resumen enviado a un celular.")
         tap.add_argument("phone", help="Celular del cliente.")
         tap.add_argument("action", choices=["accept", "correct"])
 
     def handle(self, *args, event: str, url: str, **options):
+        if event == "form":
+            self._print_link(options["phone"])
+            return
         if not settings.WHATSAPP_APP_SECRET:
             raise CommandError(
                 "Falta WHATSAPP_APP_SECRET en el .env: el webhook rechaza los eventos sin firma. "
@@ -88,7 +83,6 @@ class Command(BaseCommand):
             "status": self._status,
             "message": self._message,
             "button": self._button,
-            "form": self._form,
             "tap": self._tap,
         }[event]
         payload = build(**options)
@@ -136,31 +130,12 @@ class Command(BaseCommand):
     def _message(self, *, phone: str, text: str, **options) -> dict:
         return self._inbound(self._mobile(phone), {"type": "text", "text": {"body": text}})
 
-    def _form(self, *, phone: str, bags: str | None, date: str | None, window: str | None, **options) -> dict:
+    def _print_link(self, phone: str) -> None:
         normalized = self._mobile(phone)
-        form = OrderForm.objects.filter(phone=normalized).select_related("order").last()
+        form = OrderForm.objects.filter(phone=normalized).last()
         if form is None:
             raise CommandError(f"No hay un formulario enviado a {normalized}. Prueba primero con «message».")
-        current = order_prefill(form.order) if form.order else Prefill()
-        if bags is not None:
-            quantities = bags.split(",")
-        elif form.order:
-            quantities = [str(current.quantities.get(product, "")) for product in form.products]
-        else:
-            quantities = ["10"]
-        data = {
-            "token": str(form.token),
-            "flow_token": str(form.token),
-            **{name: "" for name in slot_names()},
-            **dict(zip(slot_names(), quantities)),
-            "date": date or current.date or date_range()[0].isoformat(),
-            "window": window or current.window or "09:00-12:00",
-            **{name: options[name] for name in ("name", "address", "commune", "notices")},
-        }
-        reply = {"name": "flow", "body": "Sent", "response_json": json.dumps(data)}
-        return self._inbound(
-            normalized, {"type": "interactive", "interactive": {"type": "nfm_reply", "nfm_reply": reply}}
-        )
+        self.stdout.write(form_url(form))
 
     def _tap(self, *, phone: str, action: str, **options) -> dict:
         normalized = self._mobile(phone)

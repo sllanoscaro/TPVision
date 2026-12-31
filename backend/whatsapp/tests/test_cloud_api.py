@@ -108,7 +108,6 @@ def test_cuerpo_exacto_de_un_mensaje_interactivo():
         (meta_error(130429), True, "130429", "Meta limitó la cantidad de envíos por segundo."),
         (meta_error(131026), False, "131026", "El celular no puede recibir mensajes de WhatsApp."),
         (meta_error(132001, status=404), False, "132001", "La plantilla no existe en Meta o aún no está aprobada."),
-        (meta_error(132068), False, "132068", "Meta bloqueó el formulario de pedido."),
         (meta_error(190, status=401), False, "190", "Las credenciales de Meta vencieron o no son válidas."),
         (http_error(503), True, "http_503", "Meta respondió con un error temporal (HTTP 503)."),
         (http_error(401), False, "http_401", "Las credenciales de Meta vencieron o no son válidas."),
