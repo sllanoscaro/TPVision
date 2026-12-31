@@ -148,7 +148,7 @@ El sistema SHALL guardar cada mensaje que un cliente o un número desconocido en
 - **THEN** el mensaje queda guardado con su tipo y sin asociarse a ningún cliente
 
 ### Requirement: Respuesta automática con el contacto del administrador
-Cuando llega un mensaje entrante, el sistema SHALL responder con un texto que invita a escribir al administrador e incluye su contacto, como máximo una vez cada 24 horas por número. Una reacción con emoji y el toque de un botón de suscripción o de baja MUST NOT recibir esta respuesta ni contar para ese límite. El administrador MUST NOT recibir un aviso por los mensajes entrantes.
+El sistema SHALL responder a un mensaje entrante con el contacto del administrador y, si el número puede pedir por WhatsApp, el botón para hacerlo. Lo hace una vez cada 24 horas por número, salvo que después reciba un aviso de cargamento o venza su enlace para pedir. Una reacción o el toque de un botón de suscripción, baja o resumen MUST NOT recibir esta respuesta ni contar para el límite. El administrador MUST NOT recibir avisos por mensajes entrantes.
 
 #### Scenario: Primer mensaje del día
 - **WHEN** un número que no recibió la respuesta automática en las últimas 24 horas escribe al número del negocio
@@ -170,6 +170,18 @@ Cuando llega un mensaje entrante, el sistema SHALL responder con un texto que in
 - **WHEN** un cliente toca el botón de baja y un minuto después escribe una pregunta
 - **THEN** recibe la confirmación de la baja y, por la pregunta, la respuesta con el contacto del administrador
 
+#### Scenario: Número que puede pedir
+- **WHEN** un cliente activo escribe y los pedidos por WhatsApp están disponibles
+- **THEN** la respuesta incluye el contacto del administrador y el botón "Hacer un pedido"
+
+#### Scenario: Respuesta a un aviso de cargamento
+- **WHEN** un cliente recibió la respuesta automática en la mañana, recibe un aviso de cargamento en la tarde y le contesta
+- **THEN** recibe otra vez la respuesta automática, con el botón para pedir
+
+#### Scenario: Enlace vencido
+- **WHEN** el enlace para pedir de un número venció hace un minuto y el cliente vuelve a escribir
+- **THEN** recibe otra vez la respuesta automática, con un enlace nuevo
+
 ### Requirement: Contacto del administrador
 El sistema SHALL permitir al administrador configurar el celular que la respuesta automática entrega como contacto, con las mismas reglas de normalización y validación del celular de los clientes. La respuesta automática MUST incluir un enlace que abra un chat de WhatsApp con ese celular.
 
@@ -182,7 +194,7 @@ El sistema SHALL permitir al administrador configurar el celular que la respuest
 - **THEN** el sistema no lo guarda e informa que el celular no es válido
 
 ### Requirement: Avisos en el detalle del pedido
-El detalle del pedido SHALL mostrar sus avisos de WhatsApp, del más reciente al más antiguo, con el estado que los originó, la fecha y hora de creación, el estado de entrega y, si fallaron, un motivo legible. Solo el administrador autenticado MUST poder consultarlos.
+El detalle del pedido SHALL mostrar sus avisos de WhatsApp y los resúmenes enviados al cliente, del más reciente al más antiguo, con el estado que los originó o la versión del resumen, la fecha y hora de creación, el estado de entrega y, si fallaron, un motivo legible. Solo el administrador autenticado MUST poder consultarlos.
 
 #### Scenario: Revisar si el cliente recibió el aviso
 - **WHEN** el administrador abre el detalle de un pedido cuyo aviso de reparto fue entregado
@@ -195,6 +207,10 @@ El detalle del pedido SHALL mostrar sus avisos de WhatsApp, del más reciente al
 #### Scenario: Acceso sin sesión
 - **WHEN** alguien sin sesión consulta los avisos de un pedido
 - **THEN** el sistema rechaza la solicitud
+
+#### Scenario: Resumen enviado al cliente
+- **WHEN** el administrador abre el detalle de un pedido hecho por WhatsApp cuyo segundo resumen fue leído
+- **THEN** ve ese resumen, con su versión, su fecha y hora y el estado leído
 
 ### Requirement: Envío simulado fuera de producción
 Si no está configurado el envío real, el sistema SHALL registrar los avisos y las respuestas automáticas como enviados por un emisor simulado, sin llamar a Meta. El entorno local MUST NOT enviar mensajes a celulares de clientes reales.
