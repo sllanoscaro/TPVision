@@ -47,13 +47,10 @@ PERMANENT_CODES = {
     368: "Meta restringió la cuenta de WhatsApp Business.",
     131008: "Meta rechazó el mensaje porque le falta un dato.",
     131009: "Meta rechazó uno de los datos del mensaje.",
-    132068: "Meta bloqueó el formulario de pedido.",
-    132069: "Meta limitó los envíos del formulario de pedido.",
-    139000: "Meta bloqueó el formulario de pedido por una revisión de integridad.",
 }
 
-# Rechazos de un mensaje con formulario que no afectan a un texto simple.
-FLOW_ERROR_CODES = {"100", "131008", "131009", "132068", "132069", "139000"}
+# Rechazos del contenido de un mensaje con botón que no afectan a un texto simple.
+BUTTON_ERROR_CODES = {"100", "131008", "131009"}
 
 NETWORK_REASON = "No se pudo conectar con Meta."
 CREDENTIALS_REASON = PERMANENT_CODES[190]

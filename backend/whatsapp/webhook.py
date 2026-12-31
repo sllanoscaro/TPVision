@@ -6,10 +6,9 @@
 - `messages[]`: guarda el mensaje entrante una sola vez y, si es nuevo, encola la
   respuesta automática (a lo más una cada 24 horas por número). El toque de un
   botón de suscripción o de baja cambia el consentimiento del cliente en vez de eso,
-  y un formulario de pedido o un botón de un resumen los procesa `ordering`.
+  y el de un resumen de pedido lo procesa `ordering`.
 """
 
-import json
 import logging
 from datetime import UTC, datetime
 
@@ -88,20 +87,6 @@ def _text_of(message: dict) -> str:
     return body.get("caption", "")
 
 
-def _form_data(message: dict) -> dict | None:
-    """Datos de la respuesta de un formulario, que Meta envía como un texto JSON."""
-    interactive = message.get("interactive")
-    if message.get("type") != "interactive" or not isinstance(interactive, dict):
-        return None
-    if interactive.get("type") != "nfm_reply":
-        return None
-    try:
-        data = json.loads((interactive.get("nfm_reply") or {}).get("response_json") or "{}")
-    except (TypeError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def _sent_at(message: dict) -> datetime:
     try:
         return datetime.fromtimestamp(int(message["timestamp"]), tz=UTC)
@@ -124,7 +109,6 @@ def receive_message(message: dict) -> InboundMessage | None:
                 "customer": Customer.objects.filter(phone=phone).first(),
                 "type": (message.get("type") or "unknown")[:30],
                 "text": _text_of(message),
-                "data": _form_data(message),
                 "sent_at": _sent_at(message),
             },
         )

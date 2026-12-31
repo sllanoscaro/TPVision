@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Respuesta automática con el contacto del administrador
-Cuando llega un mensaje entrante, el sistema SHALL responder con el contacto del administrador y, si el número puede pedir por WhatsApp, el botón para hacerlo, máximo una vez cada 24 horas por número, salvo que después haya recibido un aviso de cargamento. Una reacción, un formulario enviado o el toque de un botón de suscripción, baja o resumen MUST NOT recibir esta respuesta ni contar para ese límite. El administrador MUST NOT recibir un aviso por los mensajes entrantes.
+El sistema SHALL responder a un mensaje entrante con el contacto del administrador y, si el número puede pedir por WhatsApp, el botón para hacerlo. Lo hace una vez cada 24 horas por número, salvo que después reciba un aviso de cargamento o venza su enlace para pedir. Una reacción o el toque de un botón de suscripción, baja o resumen MUST NOT recibir esta respuesta ni contar para el límite. El administrador MUST NOT recibir avisos por mensajes entrantes.
 
 #### Scenario: Primer mensaje del día
 - **WHEN** un número que no recibió la respuesta automática en las últimas 24 horas escribe al número del negocio
@@ -32,6 +32,10 @@ Cuando llega un mensaje entrante, el sistema SHALL responder con el contacto del
 #### Scenario: Respuesta a un aviso de cargamento
 - **WHEN** un cliente recibió la respuesta automática en la mañana, recibe un aviso de cargamento en la tarde y le contesta
 - **THEN** recibe otra vez la respuesta automática, con el botón para pedir
+
+#### Scenario: Enlace vencido
+- **WHEN** el enlace para pedir de un número venció hace un minuto y el cliente vuelve a escribir
+- **THEN** recibe otra vez la respuesta automática, con un enlace nuevo
 
 ### Requirement: Avisos en el detalle del pedido
 El detalle del pedido SHALL mostrar sus avisos de WhatsApp y los resúmenes enviados al cliente, del más reciente al más antiguo, con el estado que los originó o la versión del resumen, la fecha y hora de creación, el estado de entrega y, si fallaron, un motivo legible. Solo el administrador autenticado MUST poder consultarlos.

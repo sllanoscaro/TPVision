@@ -2,24 +2,35 @@
 
 ## Purpose
 
-Permite que los clientes hagan, revisen y corrijan sus pedidos con un formulario dentro de WhatsApp, de modo que el pedido registrado sea el que el cliente aceptó y el administrador solo deba confirmarlo.
+Permite que los clientes hagan, revisen y corrijan sus pedidos con un formulario web que abren desde WhatsApp, de modo que el pedido registrado sea el que el cliente aceptó y el administrador solo deba confirmarlo.
 
 ## ADDED Requirements
 
 ### Requirement: Formulario de pedido
-El sistema SHALL ofrecer dentro de WhatsApp un formulario con hasta 10 productos activos y su precio por bolsa, el cargo por despacho, la fecha y la franja de entrega preferidas. La fecha MUST estar entre mañana y 30 días después, en hora de Chile. El formulario MUST NOT mostrar el stock.
+El sistema SHALL ofrecer un formulario web, que el cliente abre con un botón recibido por WhatsApp y sin iniciar sesión, con los productos activos y su precio por bolsa, el cargo por despacho, el total, la fecha y la franja de entrega preferidas. La fecha MUST estar entre mañana y 30 días después, en hora de Chile. El formulario MUST NOT mostrar el stock.
 
 #### Scenario: Abrir el formulario
 - **WHEN** un cliente registrado toca "Hacer un pedido"
-- **THEN** ve los productos activos con su precio, el cargo por despacho, y elige bolsas, fecha y franja
+- **THEN** ve los productos activos con su precio y el cargo por despacho, y elige bolsas, fecha y franja
+
+#### Scenario: Total a la vista
+- **WHEN** el cliente cambia las bolsas de un producto
+- **THEN** el total, con el despacho, se actualiza antes de enviar
 
 #### Scenario: Producto desactivado
-- **WHEN** un producto está desactivado al enviarse el formulario
+- **WHEN** un producto está desactivado al abrirse el formulario
 - **THEN** el formulario no lo ofrece
 
-#### Scenario: Más de 10 productos
-- **WHEN** hay más de 10 productos activos
-- **THEN** el formulario muestra 10 e indica escribir al administrador por los demás
+### Requirement: Enlace personal
+Cada enlace al formulario SHALL corresponder al número de WhatsApp al que se envió, servir para un solo pedido o corrección y vencer a las 23 horas. El formulario MUST NOT mostrar el nombre, el celular ni la dirección registrados del cliente. El enlace MUST NOT dar acceso a otra parte de TPVision ni permitir aceptar un pedido.
+
+#### Scenario: Enlace reenviado
+- **WHEN** otra persona abre el enlace de un cliente registrado
+- **THEN** no ve sus datos personales, y si envía un pedido, el resumen llega al WhatsApp del cliente
+
+#### Scenario: Enlace desconocido
+- **WHEN** alguien abre el formulario con un enlace que el sistema no emitió
+- **THEN** ve que no es válido, sin productos ni precios
 
 ### Requirement: Identificación del cliente por su número
 El sistema SHALL identificar a quien pide por su número de WhatsApp, comparado con el celular normalizado de los clientes. Un cliente registrado MUST NOT tener que ingresar sus datos. Un número que no es un celular chileno o que pertenece a un cliente desactivado SHALL recibir el contacto del administrador en vez del formulario.
@@ -45,7 +56,7 @@ Si el número no tiene cliente, el formulario SHALL pedir además nombre, direcc
 
 #### Scenario: Acepta avisos de cargamento
 - **WHEN** el cliente nuevo marca que quiere recibir avisos de cargamento
-- **THEN** queda suscrito, con la fecha y el formulario de WhatsApp como medio
+- **THEN** queda suscrito, con la fecha y el formulario de pedido como medio
 
 #### Scenario: No marca la casilla
 - **WHEN** el cliente nuevo no marca la casilla de avisos
@@ -67,34 +78,34 @@ Al recibir un formulario válido, el sistema SHALL crear un pedido Pendiente con
 - **THEN** el pedido toma el precio vigente y el resumen lo muestra
 
 ### Requirement: Formulario que ya no es válido
-El sistema MUST NOT crear ni modificar un pedido con un formulario ya usado, enviado hace más de 3 días, respondido desde otro número o con datos no válidos. SHALL explicar el motivo al cliente y darle cómo seguir: un formulario nuevo, el resumen vigente o el contacto del administrador.
+El sistema MUST NOT crear ni modificar un pedido con un enlace usado o vencido, ni con datos no válidos. SHALL explicar el motivo en la misma página y cómo seguir. Un envío con datos no válidos MUST conservar lo que el cliente escribió y permitirle corregirlo con el mismo enlace.
 
-#### Scenario: Formulario usado dos veces
-- **WHEN** el cliente vuelve a abrir un formulario con el que ya hizo un pedido y lo envía otra vez
-- **THEN** no se crea otro pedido, y recibe un formulario nuevo por si quiere hacer uno más
+#### Scenario: Envío repetido
+- **WHEN** el cliente envía dos veces el mismo formulario, por ejemplo por una conexión lenta
+- **THEN** existe un solo pedido, se envía un solo resumen y la página muestra ese pedido
 
-#### Scenario: Evento repetido
-- **WHEN** Meta entrega dos veces la misma respuesta del formulario
-- **THEN** existe un solo pedido y se envía un solo resumen
+#### Scenario: Otro pedido el mismo día
+- **WHEN** el cliente abre un enlace con el que ya hizo un pedido y que no ha vencido
+- **THEN** ve que ese pedido se recibió y puede empezar otro
 
 #### Scenario: Sin bolsas
 - **WHEN** el cliente envía el formulario sin indicar bolsas de ningún producto
-- **THEN** no se crea un pedido, y recibe la explicación y otro formulario con la fecha y la franja que eligió
+- **THEN** no se crea un pedido, y la página indica el error y conserva la fecha y la franja
 
 #### Scenario: Producto desactivado entretanto
-- **WHEN** el cliente pide un producto que se desactivó después de enviarse el formulario
-- **THEN** no se crea un pedido, y recibe la explicación y otro formulario sin ese producto
+- **WHEN** el cliente pide un producto que se desactivó después de abrir el formulario
+- **THEN** no se crea un pedido, y la página indica cuál ya no está disponible
 
-#### Scenario: Formulario vencido
-- **WHEN** el cliente completa un formulario enviado hace 5 días
-- **THEN** no se crea un pedido, y recibe la explicación y un formulario nuevo
+#### Scenario: Enlace vencido
+- **WHEN** el cliente abre un enlace enviado hace 2 días
+- **THEN** ve que venció y que debe escribir de nuevo por WhatsApp para recibir otro
 
 ### Requirement: Límite de pedidos pendientes
-Un cliente MUST NOT tener más de 3 pedidos Pendientes hechos por WhatsApp. Al alcanzar el límite, el sistema SHALL responder con el contacto del administrador sin crear otro pedido.
+Un cliente MUST NOT tener más de 3 pedidos Pendientes hechos por WhatsApp. Al alcanzar el límite, el sistema SHALL mostrar el contacto del administrador sin crear otro pedido.
 
 #### Scenario: Cuarto pedido
 - **WHEN** un cliente con 3 pedidos Pendientes hechos por WhatsApp envía otro formulario
-- **THEN** no se crea el pedido y recibe el contacto del administrador
+- **THEN** no se crea el pedido, y la página explica el límite y muestra el contacto del administrador
 
 ### Requirement: Resumen para el cliente
 Después de crear o corregir un pedido desde WhatsApp, el sistema SHALL enviar al cliente un resumen con productos, bolsas, montos, despacho, total, dirección, fecha y franja, y los botones [Es correcto] y [Corregir]. El resumen MUST aclarar que la entrega queda acordada cuando el administrador confirme, e incluir su contacto por si la dirección no es correcta.
@@ -134,7 +145,7 @@ Cada resumen SHALL corresponder a una versión del pedido, que cambia al modific
 - **THEN** el pedido no cambia
 
 ### Requirement: Corrección por el cliente
-Al tocar [Corregir] en el resumen vigente de un pedido Pendiente, el sistema SHALL enviar el formulario con los productos, bolsas, fecha y franja del pedido. Al recibirlo, SHALL actualizar el mismo pedido, dejarlo Pendiente, registrar la corrección en el historial y enviar un resumen nuevo. En otro estado, SHALL responder con el contacto del administrador.
+Al tocar [Corregir] en el resumen vigente de un pedido Pendiente, el sistema SHALL enviar un enlace al formulario con los productos, bolsas, fecha y franja del pedido. Al recibir los cambios, SHALL actualizar el mismo pedido, dejarlo Pendiente, registrar la corrección en el historial y enviar un resumen nuevo. En otro estado, SHALL responder con el contacto del administrador.
 
 #### Scenario: Cambiar las bolsas
 - **WHEN** el cliente corrige de 10 a 15 las bolsas de su pedido Pendiente
@@ -146,19 +157,19 @@ Al tocar [Corregir] en el resumen vigente de un pedido Pendiente, el sistema SHA
 
 #### Scenario: Confirmado mientras corregía
 - **WHEN** el administrador confirma el pedido mientras el cliente tiene abierto el formulario de corrección, y luego el cliente lo envía
-- **THEN** el pedido no cambia y el cliente recibe el contacto del administrador
+- **THEN** el pedido no cambia, y la página lo explica y muestra el contacto del administrador
 
 #### Scenario: Modificado mientras corregía
 - **WHEN** el administrador modifica el pedido Pendiente mientras el cliente tiene abierto el formulario de corrección, y luego el cliente lo envía
-- **THEN** se conserva el cambio del administrador, y el cliente recibe el aviso y el resumen vigente
+- **THEN** se conserva el cambio del administrador, la página lo explica y el cliente recibe por WhatsApp el resumen vigente
 
 ### Requirement: Pedidos por WhatsApp no disponibles
-Si el formulario no está configurado o no hay productos activos, el sistema SHALL responder solo con el contacto del administrador. Si Meta rechaza el envío por un problema del formulario, SHALL enviar en su lugar esa respuesta de texto.
+Si los pedidos por WhatsApp están apagados o no hay productos activos, el sistema SHALL responder solo con el contacto del administrador, y los enlaces ya enviados MUST NOT crear pedidos. Si Meta rechaza el botón, SHALL enviar el mismo texto con el enlace escrito.
 
-#### Scenario: Formulario sin configurar
-- **WHEN** un cliente escribe y los formularios no están configurados en producción
+#### Scenario: Pedidos apagados
+- **WHEN** un cliente escribe y los pedidos por WhatsApp están apagados en producción
 - **THEN** recibe la respuesta con el contacto del administrador, sin botón
 
-#### Scenario: Meta bloquea el formulario
-- **WHEN** Meta rechaza el mensaje porque el formulario está bloqueado
-- **THEN** el cliente recibe la respuesta de texto con el contacto del administrador
+#### Scenario: Meta rechaza el botón
+- **WHEN** Meta rechaza el mensaje por un problema del botón
+- **THEN** el cliente recibe el texto con el enlace al formulario y el contacto del administrador

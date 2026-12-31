@@ -1,11 +1,12 @@
 # Tasks
 
+Los grupos 1 a 7 son la primera versión, con WhatsApp Flows, integrada en `develop` y apagada. Los grupos 8 a 11 cambian el formulario por una página web, porque el usuario no pudo verificar el negocio en Meta (30 de diciembre de 2026). La tarea 1.4, crear los borradores en el Builder de Meta, se eliminó.
+
 ## 1. Preparación
 
 - [x] 1.1 Acordar con el usuario la verificación del negocio en Meta. Verificar que el estado quede anotado en el diseño. El usuario la dejó para después (29 de diciembre de 2026) y no bloquea los grupos 2 a 7
 - [x] 1.2 Crear la rama `claude/project-thread-h9j5p8` desde `develop`. Verificar con `git branch --show-current`
 - [x] 1.3 Implementar `whatsapp/order_flows.py` y `manage.py whatsapp_flows` con los dos formularios (decisiones 2 y 3). Verificar con pruebas de que los archivos generados coinciden con el código, y de los límites de Meta: 50 componentes por pantalla, etiquetas de 20 caracteres y títulos de opción de 30
-- [ ] 1.4 Crear ambos borradores en el Builder de Meta, con ayuda del usuario. Verificar que no marque errores, que la vista previa muestre los valores iniciales y oculte los productos sobrantes, y si exige una clave pública. Anotar en el diseño lo que se corrija
 
 ## 2. Pedidos y clientes
 
@@ -58,9 +59,39 @@ Usar `ui-ux-pro-max` y `modern-web-guidance`, según la decisión 12.
 - [x] 7.2 Ejecutar todas las pruebas de backend y frontend, el linter, la compilación y `scripts/validate-openspec.sh`. Verificar que todo pase
 - [x] 7.3 Integrar la rama en `develop` con `merge --no-ff`. Verificar que la CI de `develop` pase
 
+## 8. Enlace y API pública
+
+- [x] 8.1 Obtener el visto bueno del usuario a la página web en vez del formulario de Flows. Verificar que quede anotado en el diseño
+- [x] 8.2 Cambiar `OrderForm` e `InboundMessage` según la decisión 4, con su migración. Verificar con `makemigrations --check` y aplicándola sobre la base local, que ya tiene formularios de prueba
+- [x] 8.3 Enviar el enlace con un botón `cta_url` en la respuesta automática y en [Corregir], con el texto de reemplazo si Meta lo rechaza (decisiones 2, 8 y 9). Verificar con pruebas del cuerpo exacto para Meta, de la URL en local y en producción, y del límite de 24 horas antes y después de vencer el enlace
+- [x] 8.4 Implementar `GET /api/order-form/` (decisión 5). Verificar con pruebas de cada situación de la tabla de la decisión 3, de los valores iniciales de una corrección y de que la respuesta no incluye nombre, celular ni dirección
+- [x] 8.5 Implementar los dos `POST`, adaptando `whatsapp/ordering.py`. Verificar con pruebas de:
+  - los casos de 4.3 y 5.2, ahora con el error en la respuesta y el enlace sin gastar;
+  - dos envíos simultáneos del mismo enlace, con dos conexiones: un pedido y un resumen;
+  - "Hacer otro pedido", con el mismo vencimiento;
+  - que el token no da acceso a ninguna otra ruta de la API, y que la sesión del administrador no reemplaza al token
+
+## 9. Página del formulario
+
+Usar `ui-ux-pro-max` y `modern-web-guidance`, según la decisión 3.
+
+- [x] 9.1 Crear la ruta pública `/pedir` con sus tres secciones y el total. Verificar con pruebas de Vitest de cliente registrado, cliente nuevo y corrección, y de que abre sin sesión y no muestra el menú
+- [x] 9.2 Agregar los errores y las situaciones de la tabla. Verificar con pruebas de cada una, del foco en el resumen de errores, del botón mientras envía y de que un error de red conserva lo escrito
+- [x] 9.3 Verificar en el navegador, a 375 px y en escritorio: pedido de un cliente nuevo, corrección, aceptación y confirmación del administrador (esta última desde el servidor, sin pasar por la interfaz). Sin errores de consola, sin desplazamiento horizontal y usable solo con el teclado
+
+## 10. Limpieza y documentación
+
+- [x] 10.1 Quitar el código, los archivos y las variables de Flows, y agregar `WHATSAPP_ORDERS_ENABLED` (decisión 10). Verificar con pruebas de `cloud` encendido y apagado y de `fake`, y con una búsqueda de `flow` en `backend/whatsapp`, el README y los `.env` de ejemplo
+- [x] 10.2 Cambiar `form` en `whatsapp_simulate` y actualizar el README: flujo, encendido, simulación local y prueba de humo. Verificar siguiendo los pasos locales
+
+## 11. Cierre de la adaptación
+
+- [x] 11.1 Ejecutar todas las pruebas de backend y frontend, el linter, la compilación y `scripts/validate-openspec.sh`. Verificar que todo pase
+- [ ] 11.2 Integrar la rama en `develop` con `merge --no-ff`. Verificar que la CI de `develop` pase
+
 ## Workflow follow-up
 
 - Archivar antes `avisos-de-cargamento-whatsapp`, que modifica el mismo requisito de la respuesta automática.
-- Release a `main` y publicación con los formularios apagados, cuando el usuario lo pida.
-- Con el negocio verificado: publicar los formularios, cargar sus identificadores en el servidor y hacer la prueba de humo con el celular del usuario.
+- Release a `main` y publicación con los pedidos apagados, cuando el usuario lo pida.
+- Encender `WHATSAPP_ORDERS_ENABLED` en el servidor y hacer la prueba de humo con el celular del usuario.
 - Archivar el change en `develop`.

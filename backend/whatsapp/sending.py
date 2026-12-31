@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from .broadcasts import blocked
 from .auto_reply import text_only
-from .cloud_api import FLOW_ERROR_CODES, SendResult, get_sender
+from .cloud_api import BUTTON_ERROR_CODES, SendResult, get_sender
 from .models import BROADCAST_KINDS, DeliveryStatus as D, MessageKind, OutgoingMessage
 from .subscriptions import withdraw_if_stopped
 
@@ -111,21 +111,20 @@ def _save_result(message: OutgoingMessage, result: SendResult, *, simulated: boo
         fields |= {"status": D.FAILED, "error_code": result.error_code, "error_reason": result.reason}
     with transaction.atomic():
         OutgoingMessage.objects.filter(pk=message.pk, status=D.SENDING).update(**fields)
-        if fields["status"] == D.FAILED and result.error_code in FLOW_ERROR_CODES:
-            _replace_form(message)
+        if fields["status"] == D.FAILED and result.error_code in BUTTON_ERROR_CODES:
+            _replace_link_button(message)
     for name, value in fields.items():
         setattr(message, name, value)
     withdraw_if_stopped(message)
 
 
-def _replace_form(message: OutgoingMessage) -> None:
-    """Meta rechazó el formulario: el cliente recibe la respuesta de solo texto. Como
-    esa ya no lleva formulario, el reemplazo ocurre una sola vez."""
-    if (message.interactive or {}).get("type") != "flow":
+def _replace_link_button(message: OutgoingMessage) -> None:
+    """Meta rechazó el botón del formulario: el cliente recibe el enlace en un texto.
+    Como ese ya no lleva botón, el reemplazo ocurre una sola vez."""
+    if (message.interactive or {}).get("type") != "cta_url":
         return
     kind, text = text_only(message)
-    if text:
-        OutgoingMessage.objects.create(kind=kind, phone=message.phone, text=text)
+    OutgoingMessage.objects.create(kind=kind, phone=message.phone, text=text)
 
 
 def run_once(sender=None) -> int:

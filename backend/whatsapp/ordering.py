@@ -1,12 +1,11 @@
-"""Pedidos que hace el cliente desde WhatsApp: la respuesta del formulario y los
-botones del resumen (decisiones 5 y 7 del diseño del change pedidos-por-whatsapp).
+"""Pedidos que hace el cliente: el envío del formulario web y los botones del resumen
+que recibe por WhatsApp (decisiones 5 y 7 del diseño del change pedidos-por-whatsapp).
 
-Todo corre en la transacción que guarda el mensaje entrante. Nada de lo que llega se
-da por bueno: el formulario pudo abrirse hace días y los datos se validan otra vez.
+Nada de lo que llega se da por bueno: el formulario pudo abrirse hace horas y los
+datos se validan otra vez.
 """
 
 import logging
-import uuid
 from dataclasses import dataclass, field
 from datetime import date, time
 
@@ -22,7 +21,7 @@ from products.models import Product
 
 from .cloud_api import masked
 from .models import InboundMessage, MessageKind, OrderForm, OutgoingMessage
-from .order_forms import EXPIRES_AFTER, Prefill, can_order, contact_url, date_range, fits, queue_form, window_options
+from .order_forms import can_order, contact_url, create_form, date_range, is_current, link_button, window_options
 from .order_summary import ACCEPT, BUTTON_ID, queue_summary
 
 logger = logging.getLogger(__name__)
@@ -30,110 +29,69 @@ logger = logging.getLogger(__name__)
 MAX_BAGS = 999
 MAX_PENDING = 3
 OUTDATED_NOTICE = "Tu pedido cambió y el resumen anterior ya no vale."
-FORM_CLOSED_NOTICE = "Ese formulario ya no vale."
 UNKNOWN = "No pudimos procesar tu respuesta."
 
-
-# --- Entrada desde el webhook --------------------------------------------------
-
-
-def handle(inbound: InboundMessage, message: dict) -> bool:
-    """Procesa la respuesta de un formulario o el toque de un botón del resumen.
-    Devuelve False si el mensaje es otra cosa."""
-    interactive = message.get("interactive")
-    if message.get("type") != "interactive" or not isinstance(interactive, dict):
-        return False
-    if interactive.get("type") == "nfm_reply":
-        _receive_form(inbound)
-        return True
-    button = BUTTON_ID.fullmatch(str((interactive.get("button_reply") or {}).get("id") or ""))
-    if button is None:
-        return False
-    _press(inbound, int(button[1]), button[2], int(button[3]))
-    return True
+BAGS_PROBLEM = f"Escribe un número entero, hasta {MAX_BAGS} bolsas."
+NO_BAGS_PROBLEM = "Indica cuántas bolsas quieres de al menos un producto."
+DATE_PROBLEM = "Elige una fecha de entrega disponible."
+WINDOW_PROBLEM = "Elige un horario de entrega."
+CUSTOMER_PROBLEMS = {
+    "name": "Escribe tu nombre.",
+    "address": "Escribe tu dirección, con calle y número.",
+    "commune": "Elige tu comuna.",
+}
 
 
-# --- Respuestas ------------------------------------------------------------------
+# --- Formulario web --------------------------------------------------------------
 
 
-def _reply(phone: str, text: str) -> None:
-    OutgoingMessage.objects.create(kind=MessageKind.ORDER_REPLY, phone=phone, text=text)
+class InvalidForm(Exception):
+    """Datos que no valen: un motivo por campo. El enlace sigue sirviendo."""
+
+    def __init__(self, errors: dict):
+        super().__init__("Formulario no válido")
+        self.errors = errors
 
 
-def contact_text(reason: str) -> str:
-    url = contact_url()
-    return f"{reason} Escríbenos aquí y te ayudamos: {url}" if url else reason
+class FormClosed(Exception):
+    """El enlace ya no sirve para esto: usado, vencido o de un pedido que cambió."""
 
 
-def _refer(phone: str, reason: str) -> None:
-    """Deriva al administrador."""
-    _reply(phone, contact_text(reason))
-
-
-def _offer_form(
-    inbound: InboundMessage,
-    reason: str,
-    invitation: str,
-    *,
-    prefill: Prefill | None = None,
-    order: Order | None = None,
-) -> None:
-    """Explica qué pasó y envía otro formulario, o el contacto si ya no se puede pedir por WhatsApp."""
-    if not can_order(inbound.phone, inbound.customer) or (order is not None and not fits(order)):
-        _refer(inbound.phone, reason or "Por ahora no podemos atenderlo por este medio.")
-        return
-    text = f"{reason} {invitation}".strip()
-    if url := contact_url():
-        text += f"\n\nSi necesitas ayuda, escríbenos aquí: {url}"
-    queue_form(inbound.phone, inbound.customer, text, order=order, prefill=prefill)
-
-
-# --- Formulario --------------------------------------------------------------------
+class TooManyPending(Exception):
+    """El cliente alcanzó el límite de pedidos Pendientes hechos por WhatsApp."""
 
 
 @dataclass
 class Answer:
-    """Lo que venía en el formulario: lo válido, y un motivo por cada dato que no lo es."""
+    """Lo que venía en el formulario y los motivos de lo que no vale."""
 
     lines: list[services.LineInput] = field(default_factory=list)
     day: date | None = None
     window: tuple[time, time] | None = None
-    prefill: Prefill = field(default_factory=Prefill)
-    problems: list[str] = field(default_factory=list)
+    errors: dict = field(default_factory=dict)
+
+    def record(self) -> dict:
+        """Lo pedido, para guardarlo. Solo datos ya validados."""
+        start, end = self.window
+        return {
+            "quantities": {str(line["product"].pk): line["quantity"] for line in self.lines},
+            "date": self.day.isoformat(),
+            "window": f"{start:%H:%M}-{end:%H:%M}",
+        }
 
 
-def _receive_form(inbound: InboundMessage) -> None:
-    data = inbound.data or {}
-    form = _find_form(data)
-    if form is None or form.phone != inbound.phone:
-        logger.warning("WhatsApp: formulario desconocido o de otro número, desde %s", masked(inbound.phone))
-        _refer(inbound.phone, UNKNOWN)
-        return
-    if inbound.customer is not None and not inbound.customer.is_active:
-        _refer(inbound.phone, UNKNOWN)
-        return
-    used, expired = form.used_at is not None, timezone.now() - form.created_at > EXPIRES_AFTER
-    if not used:
-        form.used_at = timezone.now()
-        form.inbound = inbound
-        form.save(update_fields=["used_at", "inbound"])
-    if form.order is not None:
-        _correct(inbound, form, data, closed=used or expired)
-    elif used:
-        _offer_form(inbound, "Ya recibimos ese formulario.", "Si quieres hacer otro pedido, usa este.")
-    elif expired:
-        _offer_form(inbound, "Ese formulario venció y no registramos el pedido.", "Haz tu pedido en este.")
-    else:
-        _create(inbound, form, data)
-
-
-def _find_form(data: dict) -> OrderForm | None:
-    try:
-        token = uuid.UUID(str(data.get("token") or data.get("flow_token")))
-    except ValueError:
-        return None
-    # Bloqueado: dos respuestas del mismo formulario se procesan de a una.
-    return OrderForm.objects.select_for_update(of=("self",)).select_related("order").filter(token=token).first()
+def submit(form: OrderForm, data: dict) -> Order:
+    """Crea o corrige el pedido y encola su resumen. `form` viene bloqueado, dentro de
+    una transacción."""
+    customer = Customer.objects.filter(phone=form.phone).first()
+    if form.used_at is not None or form.expires_at <= timezone.now() or not can_order(form.phone, customer):
+        raise FormClosed
+    submitted = _correct if form.order_id is not None else _create
+    order, form.data = submitted(form, customer, data)
+    form.used_at = timezone.now()
+    form.result = order
+    form.save(update_fields=["used_at", "data", "result"])
+    return order
 
 
 def _bags(value) -> int | None:
@@ -142,8 +100,6 @@ def _bags(value) -> int | None:
         return 0
     if isinstance(value, bool):
         return None
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
     text = str(value).strip()
     if not text:
         return 0
@@ -156,24 +112,30 @@ def _read(form: OrderForm, data: dict) -> Answer:
     answer = Answer()
     order = form.order
     in_order = set(order.lines.values_list("product_id", flat=True)) if order is not None else set()
-    products = Product.objects.in_bulk(form.products)
-    invalid_quantity = False
-    for position, product_id in enumerate(form.products, start=1):
-        quantity = _bags(data.get(f"q{position}"))
+    quantities = data.get("quantities")
+    # Las claves son ids de productos. Otra cosa no viene de la página.
+    wanted = {
+        int(key): _bags(value)
+        for key, value in (quantities.items() if isinstance(quantities, dict) else ())
+        if key.isascii() and key.isdigit() and len(key) <= 9
+    }
+    products = Product.objects.in_bulk(wanted)
+    problems = {}
+    for product_id, quantity in wanted.items():
         if quantity == 0:
             continue
         product = products.get(product_id)
         if product is None or not (product.is_active or product_id in in_order):
-            answer.problems.append(f"{product.label if product else 'Un producto'} ya no está disponible.")
+            name = product.label if product is not None else "Este producto"
+            problems[str(product_id)] = [f"{name} ya no está disponible. Deja sus bolsas en 0."]
         elif quantity is None:
-            invalid_quantity = True
+            problems[str(product_id)] = [BAGS_PROBLEM]
         else:
             answer.lines.append({"product": product, "quantity": quantity})
-            answer.prefill.quantities[product_id] = quantity
-    if invalid_quantity:
-        answer.problems.append(f"Las bolsas deben ser un número entero, hasta {MAX_BAGS} por producto.")
-    if not answer.lines and not answer.problems:
-        answer.problems.append("No indicaste cuántas bolsas quieres.")
+    if problems:
+        answer.errors["quantities"] = problems
+    elif not answer.lines:
+        answer.errors["quantities"] = [NO_BAGS_PROBLEM]
 
     first, last = date_range()
     try:
@@ -182,45 +144,42 @@ def _read(form: OrderForm, data: dict) -> Answer:
         day = None
     if day is not None and first <= day <= last:
         answer.day = day
-        answer.prefill.date = day.isoformat()
     else:
-        answer.problems.append("La fecha de entrega ya no está disponible.")
+        answer.errors["date"] = [DATE_PROBLEM]
 
     window = data.get("window")
     if isinstance(window, str) and window in window_options(order):
         start, end = window.split("-")
         answer.window = (time.fromisoformat(start), time.fromisoformat(end))
-        answer.prefill.window = window
     else:
-        answer.problems.append("Falta elegir un horario de entrega.")
+        answer.errors["window"] = [WINDOW_PROBLEM]
     return answer
 
 
-def _create(inbound: InboundMessage, form: OrderForm, data: dict) -> None:
+def _create(form: OrderForm, customer: Customer | None, data: dict) -> tuple[Order, dict]:
     answer = _read(form, data)
     registration = None
-    if inbound.customer is None:
-        registration = _read_customer(inbound.phone, data, answer)
-    if answer.problems:
-        _explain(inbound, answer)
-        return
+    if customer is None:
+        registration = _read_customer(form.phone, data, answer)
+    if answer.errors:
+        raise InvalidForm(answer.errors)
 
+    record = answer.record()
     if registration is not None:
-        inbound.customer, created = _register(inbound.phone, registration)
-        inbound.save(update_fields=["customer"])
-        if created and data.get("notices") in (True, "true"):
+        record |= {name: registration.validated_data[name] for name in CUSTOMER_PROBLEMS}
+        record["notices"] = data.get("notices") is True
+        customer, created = _register(form.phone, registration)
+        if created and record["notices"]:
             set_shipment_notices(
-                inbound.customer, ShipmentNotices.GRANTED, ConsentSource.WHATSAPP_FORM, inbound.sent_at
+                customer, ShipmentNotices.GRANTED, ConsentSource.WHATSAPP_FORM, timezone.now()
             )
-        if not inbound.customer.is_active:
-            _refer(inbound.phone, UNKNOWN)
-            return
     # Bloqueado: dos formularios a la vez no superan el límite.
-    customer = Customer.objects.select_for_update().get(pk=inbound.customer.pk)
+    customer = Customer.objects.select_for_update().get(pk=customer.pk)
+    if not customer.is_active:
+        raise FormClosed
     pending = Order.objects.filter(customer=customer, source=OrderSource.WHATSAPP, status=OrderStatus.PENDING)
     if pending.count() >= MAX_PENDING:
-        _refer(inbound.phone, f"Ya tienes {MAX_PENDING} pedidos por confirmar, así que no registramos otro.")
-        return
+        raise TooManyPending
     start, end = answer.window
     order = services.create_order(
         customer=customer,
@@ -230,26 +189,9 @@ def _create(inbound: InboundMessage, form: OrderForm, data: dict) -> None:
         window_to=end,
         source=OrderSource.WHATSAPP,
     )
-    logger.info("WhatsApp: pedido #%s de %s", order.pk, masked(inbound.phone))
-    queue_summary(order, inbound.phone, "Recibimos tus datos.")
-
-
-def _explain(inbound: InboundMessage, answer: Answer, order: Order | None = None) -> None:
-    what = "el cambio" if order is not None else "el pedido"
-    _offer_form(
-        inbound,
-        f"No registramos {what}. {' '.join(answer.problems)}",
-        "Revísalo en este formulario.",
-        prefill=answer.prefill,
-        order=order,
-    )
-
-
-CUSTOMER_PROBLEMS = {
-    "name": "Revisa tu nombre.",
-    "address": "Revisa tu dirección.",
-    "commune": "Elige Temuco o Padre Las Casas.",
-}
+    logger.info("WhatsApp: pedido #%s de %s", order.pk, masked(form.phone))
+    queue_summary(order, form.phone, "Recibimos tus datos.")
+    return order, record
 
 
 def _read_customer(phone: str, data: dict, answer: Answer) -> CustomerSerializer:
@@ -258,10 +200,8 @@ def _read_customer(phone: str, data: dict, answer: Answer) -> CustomerSerializer
     serializer = CustomerSerializer(data={**values, "phone": phone, "location_pending": True})
     serializer.is_valid()
     for name, problem in CUSTOMER_PROBLEMS.items():
-        if name in serializer.errors:
-            answer.problems.append(problem)
-        elif name != "commune" or values[name] in Commune.values:
-            answer.prefill.customer[name] = values[name]
+        if name in serializer.errors or (name == "commune" and values[name] not in Commune.values):
+            answer.errors[name] = [problem]
     return serializer
 
 
@@ -276,31 +216,67 @@ def _register(phone: str, serializer: CustomerSerializer) -> tuple[Customer, boo
     return Customer.objects.get(phone=phone), False
 
 
-def _correct(inbound: InboundMessage, form: OrderForm, data: dict, *, closed: bool) -> None:
-    order = _own_order(inbound, form.order_id)
-    if order is None or order.status != OrderStatus.PENDING:
-        _refer_closed(inbound, form.order_id)
-    elif closed or order.version != form.order_version:
-        queue_summary(order, inbound.phone, FORM_CLOSED_NOTICE if closed else OUTDATED_NOTICE)
-    else:
-        answer = _read(form, data)
-        if answer.problems:
-            _explain(inbound, answer, order)
-            return
-        start, end = answer.window
-        order = services.correct_by_customer(
-            order.pk,
-            form.order_version,
-            lines=answer.lines,
-            delivery_date=answer.day,
-            window_from=start,
-            window_to=end,
-        )
-        changed = order.version != form.order_version
-        queue_summary(order, inbound.phone, "Corregimos tu pedido." if changed else "Tu pedido sigue igual.")
+def _correct(form: OrderForm, customer: Customer | None, data: dict) -> tuple[Order, dict]:
+    # Se bloquea antes de comprobarlo: el administrador puede estar cambiándolo.
+    form.order = Order.objects.select_for_update().get(pk=form.order_id)
+    if not is_current(form, customer):
+        raise FormClosed
+    answer = _read(form, data)
+    if answer.errors:
+        raise InvalidForm(answer.errors)
+    start, end = answer.window
+    order = services.correct_by_customer(
+        form.order_id,
+        form.order_version,
+        lines=answer.lines,
+        delivery_date=answer.day,
+        window_from=start,
+        window_to=end,
+    )
+    changed = order.version != form.order_version
+    queue_summary(order, form.phone, "Corregimos tu pedido." if changed else "Tu pedido sigue igual.")
+    return order, answer.record()
+
+
+def resend_outdated(form: OrderForm) -> None:
+    """El pedido cambió mientras el cliente lo corregía: recibe el resumen vigente, una
+    sola vez por versión."""
+    if form.order_id is None or form.used_at is not None or form.expires_at <= timezone.now():
+        return
+    order = Order.objects.select_for_update().get(pk=form.order_id)
+    changed = order.status == OrderStatus.PENDING and order.version != form.order_version
+    if not changed or order.customer.phone != form.phone:
+        return
+    if not OutgoingMessage.objects.filter(
+        kind=MessageKind.ORDER_SUMMARY, order=order, params__version=order.version
+    ).exists():
+        queue_summary(order, form.phone, OUTDATED_NOTICE)
 
 
 # --- Botones del resumen --------------------------------------------------------------
+
+
+def handle(inbound: InboundMessage, message: dict) -> bool:
+    """Procesa el toque de un botón del resumen, en la transacción que guarda el
+    mensaje entrante. Devuelve False si el mensaje es otra cosa."""
+    interactive = message.get("interactive")
+    if message.get("type") != "interactive" or not isinstance(interactive, dict):
+        return False
+    button = BUTTON_ID.fullmatch(str((interactive.get("button_reply") or {}).get("id") or ""))
+    if button is None:
+        return False
+    _press(inbound, int(button[1]), button[2], int(button[3]))
+    return True
+
+
+def _reply(phone: str, text: str) -> None:
+    OutgoingMessage.objects.create(kind=MessageKind.ORDER_REPLY, phone=phone, text=text)
+
+
+def _refer(phone: str, reason: str) -> None:
+    """Deriva al administrador."""
+    url = contact_url()
+    _reply(phone, f"{reason} Escríbenos aquí y te ayudamos: {url}" if url else reason)
 
 
 def _own_order(inbound: InboundMessage, order_id: int) -> Order | None:
@@ -308,10 +284,6 @@ def _own_order(inbound: InboundMessage, order_id: int) -> Order | None:
     if inbound.customer is None:
         return None
     return Order.objects.select_for_update().filter(pk=order_id, customer=inbound.customer).first()
-
-
-def _refer_closed(inbound: InboundMessage, order_id: int) -> None:
-    _refer(inbound.phone, f"El pedido #{order_id} ya no se puede cambiar por este medio.")
 
 
 def _press(inbound: InboundMessage, order_id: int, action: str, version: int) -> None:
@@ -330,6 +302,22 @@ def _press(inbound: InboundMessage, order_id: int, action: str, version: int) ->
                 thanks += " Te avisaremos por aquí cuando esté confirmado."
             _reply(inbound.phone, thanks)
     elif action != ACCEPT and pending:
-        _offer_form(inbound, "", f"Corrige tu pedido #{order.pk} en este formulario.", order=order)
+        _send_correction(inbound, order)
     else:
-        _refer_closed(inbound, order.pk)
+        _refer(inbound.phone, f"El pedido #{order.pk} ya no se puede cambiar por este medio.")
+
+
+def _send_correction(inbound: InboundMessage, order: Order) -> None:
+    """Un botón de respuesta no puede abrir un enlace: va en otro mensaje."""
+    if not can_order(inbound.phone, inbound.customer):
+        _refer(inbound.phone, "Por ahora no puedes corregirlo por este medio.")
+        return
+    text = f"Corrige tu pedido #{order.pk} en este formulario."
+    if url := contact_url():
+        text += f"\n\nSi necesitas ayuda, escríbenos aquí: {url}"
+    OutgoingMessage.objects.create(
+        kind=MessageKind.ORDER_FORM,
+        phone=inbound.phone,
+        text=text,
+        interactive=link_button(create_form(inbound.phone, order)),
+    )
