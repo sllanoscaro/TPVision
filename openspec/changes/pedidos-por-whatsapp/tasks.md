@@ -87,7 +87,7 @@ Usar `ui-ux-pro-max` y `modern-web-guidance`, según la decisión 3.
 ## 11. Cierre de la adaptación
 
 - [x] 11.1 Ejecutar todas las pruebas de backend y frontend, el linter, la compilación y `scripts/validate-openspec.sh`. Verificar que todo pase
-- [ ] 11.2 Integrar la rama en `develop` con `merge --no-ff`. Verificar que la CI de `develop` pase
+- [x] 11.2 Integrar la rama en `develop` con `merge --no-ff`. Verificar que la CI de `develop` pase
 
 ## Workflow follow-up
 
