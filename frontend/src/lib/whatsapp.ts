@@ -8,8 +8,11 @@ export type DeliveryStatus = 'PENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED
 
 export type OrderNotification = {
   id: number
-  /** Estado del pedido que originó el aviso. */
-  to_status: OrderStatus
+  kind: 'ORDER_STATUS' | 'ORDER_SUMMARY'
+  /** Estado del pedido que originó el aviso; vacío en un resumen. */
+  to_status: OrderStatus | ''
+  /** Solo en un resumen: la versión del pedido que recibió el cliente. */
+  version: number | null
   template: string
   status: DeliveryStatus
   /** Motivo legible si falló; vacío en otro caso. */
@@ -51,7 +54,8 @@ export const NOTICE_TITLES: Partial<Record<OrderStatus, string>> = {
 }
 
 export function noticeTitle(notification: OrderNotification): string {
-  return NOTICE_TITLES[notification.to_status] ?? 'Aviso'
+  if (notification.kind === 'ORDER_SUMMARY') return `Resumen del pedido, versión ${notification.version ?? 1}`
+  return (notification.to_status && NOTICE_TITLES[notification.to_status]) || 'Aviso'
 }
 
 export function listOrderNotifications(orderId: number) {

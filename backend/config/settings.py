@@ -44,7 +44,9 @@ if DEBUG:
     # que reenvía el encabezado Host. "backend" permite llamadas entre
     # contenedores.
     ALLOWED_HOSTS = ["localhost", "backend"]
-    CSRF_TRUSTED_ORIGINS = ["http://localhost:5173"]
+    # Dirección del sitio en los enlaces que reciben los clientes.
+    PUBLIC_URL = "http://localhost:5173"
+    CSRF_TRUSTED_ORIGINS = [PUBLIC_URL]
 
     # Acceso remoto opcional por HTTPS (p. ej. `tailscale serve`, ver README).
     # El proxy termina TLS y avisa con X-Forwarded-Proto; así allauth arma la
@@ -61,7 +63,8 @@ else:
     # X-Forwarded-Proto que envía es confiable.
     PUBLIC_HOST = os.environ["PUBLIC_HOST"].strip()
     ALLOWED_HOSTS = [PUBLIC_HOST]
-    CSRF_TRUSTED_ORIGINS = [f"https://{PUBLIC_HOST}"]
+    PUBLIC_URL = f"https://{PUBLIC_HOST}"
+    CSRF_TRUSTED_ORIGINS = [PUBLIC_URL]
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -255,6 +258,9 @@ WHATSAPP_APP_SECRET = os.environ.get("WHATSAPP_APP_SECRET", "").strip()
 # Token que se ingresa en Meta al configurar la URL del webhook.
 WHATSAPP_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "").strip()
 WHATSAPP_GRAPH_VERSION = os.environ.get("WHATSAPP_GRAPH_VERSION", "").strip() or "v26.0"
+# Pedidos por WhatsApp con el formulario web. Con "cloud" están apagados mientras no
+# se enciendan aquí; con "fake" están siempre activos.
+WHATSAPP_ORDERS_ENABLED = env_bool("WHATSAPP_ORDERS_ENABLED", default=False)
 
 # --- Django REST Framework ---------------------------------------------------
 REST_FRAMEWORK = {

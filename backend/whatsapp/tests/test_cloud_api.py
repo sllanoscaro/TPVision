@@ -87,6 +87,21 @@ def test_cuerpo_exacto_de_un_texto():
     }
 
 
+def test_cuerpo_exacto_de_un_mensaje_interactivo():
+    interactive = {"type": "button", "action": {"buttons": [{"type": "reply", "reply": {"id": "a", "title": "Sí"}}]}}
+    with mock.patch("urllib.request.urlopen", return_value=ok_response()) as urlopen:
+        result = CloudApiSender().send_interactive("+56912345678", "¿Es correcto?", interactive)
+
+    assert result.ok
+    assert json.loads(urlopen.call_args.args[0].data) == {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "56912345678",
+        "type": "interactive",
+        "interactive": {"type": "button", "body": {"text": "¿Es correcto?"}, "action": interactive["action"]},
+    }
+
+
 @pytest.mark.parametrize(
     ("error", "transient", "code", "reason"),
     [

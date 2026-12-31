@@ -2,18 +2,30 @@ import { SignOut } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { usePendingWhatsAppOrders } from '../lib/pendingOrders'
 import { SECTIONS } from '../sections'
 import type { Section } from '../sections'
 import styles from './AppShell.module.css'
 
-function SectionLink({ section, className }: { section: Section; className: string }) {
+const pendingText = (count: number) =>
+  count === 1 ? '1 pedido de WhatsApp pendiente' : `${count} pedidos de WhatsApp pendientes`
+
+function SectionLink({ section, className, pending }: { section: Section; className: string; pending: number }) {
   const SectionIcon = section.icon
+  const count = section.path === '/pedidos' ? pending : 0
   return (
-    <NavLink to={section.path} end={section.path === '/'} className={className}>
+    <NavLink
+      to={section.path}
+      end={section.path === '/'}
+      className={className}
+      // El número solo no dice qué cuenta: el enlace se anuncia completo.
+      aria-label={count > 0 ? `${section.label}, ${pendingText(count)}` : undefined}
+    >
       {({ isActive }) => (
         <>
           <SectionIcon weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
           <span>{section.label}</span>
+          {count > 0 && <span className={styles.badge}>{count > 99 ? '99+' : count}</span>}
         </>
       )}
     </NavLink>
@@ -29,6 +41,7 @@ function SectionLink({ section, className }: { section: Section; className: stri
 export function AppShell() {
   const { logout, revalidate } = useAuth()
   const { pathname } = useLocation()
+  const pending = usePendingWhatsAppOrders(pathname)
   const mainRef = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -70,7 +83,7 @@ export function AppShell() {
             <ul>
               {SECTIONS.map((section) => (
                 <li key={section.path}>
-                  <SectionLink section={section} className={styles.topLink} />
+                  <SectionLink section={section} className={styles.topLink} pending={pending} />
                 </li>
               ))}
             </ul>
@@ -91,7 +104,7 @@ export function AppShell() {
         <ul>
           {SECTIONS.filter((section) => section.inBottomNav).map((section) => (
             <li key={section.path}>
-              <SectionLink section={section} className={styles.bottomLink} />
+              <SectionLink section={section} className={styles.bottomLink} pending={pending} />
             </li>
           ))}
         </ul>

@@ -4,8 +4,10 @@ avisos-de-pedidos-whatsapp).
 `OutgoingMessage` es a la vez el registro que ve el administrador y la cola que
 consume `manage.py whatsapp_worker`. `InboundMessage` guarda lo que escriben los
 clientes; `AutoReplyThrottle` limita la respuesta automática a una cada 24 horas
-por número.
+por número. `OrderForm` es el enlace personal a un formulario web de pedido.
 """
+
+import uuid
 
 from django.db import models
 from django.db.models import Q
@@ -22,12 +24,21 @@ class MessageKind(models.TextChoices):
     SHIPMENT_NOTICE = "SHIPMENT_NOTICE", "Aviso de cargamento"
     INVITATION = "INVITATION", "Invitación a recibir avisos"
     CONSENT_REPLY = "CONSENT_REPLY", "Confirmación de suscripción o baja"
+    ORDER_FORM = "ORDER_FORM", "Formulario de pedido"
+    ORDER_SUMMARY = "ORDER_SUMMARY", "Resumen del pedido"
+    ORDER_REPLY = "ORDER_REPLY", "Respuesta sobre un pedido"
 
 
 # Mensajes de un envío masivo, con plantilla de marketing.
 BROADCAST_KINDS = (MessageKind.SHIPMENT_NOTICE, MessageKind.INVITATION)
-# Respuestas de texto libre a quien escribió o tocó un botón.
-REPLY_KINDS = (MessageKind.AUTO_REPLY, MessageKind.CONSENT_REPLY)
+# Respuestas de texto libre a quien escribió o tocó un botón. Pueden llevar además
+# botones o un enlace en `interactive`.
+REPLY_KINDS = (
+    MessageKind.AUTO_REPLY,
+    MessageKind.CONSENT_REPLY,
+    MessageKind.ORDER_FORM,
+    MessageKind.ORDER_REPLY,
+)
 
 
 class DeliveryStatus(models.TextChoices):
@@ -72,8 +83,8 @@ class Broadcast(models.Model):
 
 class OutgoingMessage(models.Model):
     kind = models.CharField(max_length=20, choices=MessageKind.choices)
-    # Solo avisos de pedido: el cambio de estado que lo originó. La relación 1:1
-    # con el evento impide dos avisos por el mismo cambio.
+    # Solo avisos y resúmenes de un pedido. Los avisos llevan además el cambio de
+    # estado que los originó: la relación 1:1 impide dos avisos por el mismo cambio.
     order = models.ForeignKey(
         Order, on_delete=models.CASCADE, null=True, blank=True, related_name="whatsapp_messages"
     )
@@ -89,10 +100,13 @@ class OutgoingMessage(models.Model):
         Customer, on_delete=models.SET_NULL, null=True, blank=True, related_name="broadcast_messages"
     )
     template = models.CharField(max_length=100, blank=True)
-    # Variables con nombre de la plantilla, fijadas al crear el aviso.
+    # Variables con nombre de la plantilla, fijadas al crear el aviso. En un resumen,
+    # la versión del pedido que muestra.
     params = models.JSONField(default=dict, blank=True)
     # Solo respuestas: el texto libre.
     text = models.TextField(blank=True)
+    # Botones o enlace que acompañan al texto, con el formato de Meta y sin el cuerpo.
+    interactive = models.JSONField(null=True, blank=True)
     # Destinatario +569XXXXXXXX. En los avisos se toma del cliente justo antes de
     # enviar; en las respuestas, es quien escribió.
     phone = models.CharField(max_length=20, blank=True)
@@ -149,8 +163,23 @@ class OutgoingMessage(models.Model):
                     )
                     & ~Q(text="")
                     & ~Q(phone="")
+                )
+                | (
+                    Q(
+                        kind=MessageKind.ORDER_SUMMARY,
+                        order__isnull=False,
+                        order_event__isnull=True,
+                        broadcast__isnull=True,
+                        interactive__isnull=False,
+                    )
+                    & ~Q(text="")
+                    & ~Q(phone="")
                 ),
                 name="outgoing_kind_fields",
+            ),
+            models.CheckConstraint(
+                condition=~Q(kind=MessageKind.ORDER_FORM) | Q(interactive__isnull=False),
+                name="outgoing_form_interactive",
             ),
         ]
 
@@ -176,6 +205,37 @@ class InboundMessage(models.Model):
 
     def __str__(self) -> str:
         return f"Mensaje de {self.phone} ({self.type})"
+
+
+class OrderForm(models.Model):
+    """Enlace personal al formulario web de pedido, enviado a un número. Vale para un
+    solo pedido o corrección, hasta que vence."""
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    phone = models.CharField(max_length=20)
+    # Solo en una corrección: el pedido y la versión que el cliente estaba viendo.
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, null=True, blank=True, related_name="whatsapp_forms")
+    order_version = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    # Lo que pidió el cliente, ya validado, y el pedido que resultó.
+    data = models.JSONField(null=True, blank=True)
+    result = models.ForeignKey(Order, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["phone"], name="order_form_phone_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(order__isnull=True, order_version__isnull=True)
+                | Q(order__isnull=False, order_version__isnull=False),
+                name="order_form_version",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Formulario para {self.phone}"
 
 
 class AutoReplyThrottle(models.Model):

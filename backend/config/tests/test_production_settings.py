@@ -230,3 +230,17 @@ def test_produccion_no_registra_401_como_error():
 
     assert result.stdout.strip() in ("401", "403")
     assert "django.request" not in result.stderr
+
+
+# --- Pedidos por WhatsApp -----------------------------------------------------------
+
+
+def test_los_pedidos_por_whatsapp_parten_apagados():
+    show = "print(settings.WHATSAPP_ORDERS_ENABLED)"
+    assert run_ok({}, show).stdout.strip() == "False"
+    assert run_ok({"WHATSAPP_ORDERS_ENABLED": "true"}, show).stdout.strip() == "True"
+
+
+def test_los_enlaces_usan_la_direccion_publica():
+    result = run_ok(PRODUCTION_ENV, "print(settings.PUBLIC_URL)")
+    assert result.stdout.strip() == f"https://{HOST}"

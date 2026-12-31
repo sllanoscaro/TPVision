@@ -42,7 +42,8 @@ def search_customers(queryset, text: str):
 class CustomerViewSet(viewsets.ModelViewSet):
     """`/api/customers/`. La lista oculta los desactivados salvo `?include_inactive=1`
     y muestra solo los clientes con ubicación pendiente con `?location=pending`, o
-    los que aceptan avisos de cargamento con `?shipment_notices=granted`."""
+    los que aceptan avisos de cargamento con `?shipment_notices=granted`, o los
+    registrados por WhatsApp sin revisar con `?review=pending`."""
 
     serializer_class = CustomerSerializer
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -64,6 +65,11 @@ class CustomerViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(shipment_notices=ShipmentNotices.GRANTED)
         elif notices:
             raise ValidationError({"shipment_notices": ["Filtro desconocido: usa «granted»."]})
+        review = params.get("review", "").strip()
+        if review == "pending":
+            queryset = queryset.filter(needs_review=True)
+        elif review:
+            raise ValidationError({"review": ["Filtro desconocido: usa «pending»."]})
         return search_customers(queryset, params.get("q", ""))
 
     def create(self, request, *args, **kwargs):

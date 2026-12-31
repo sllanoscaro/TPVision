@@ -1,4 +1,4 @@
-import { ChatText, MagnifyingGlass, MapPin, Plus, Users } from '@phosphor-icons/react'
+import { ChatText, ClipboardText, MagnifyingGlass, MapPin, Plus, Users } from '@phosphor-icons/react'
 import { useEffect, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ButtonLink } from '../../components/ButtonLink'
@@ -22,6 +22,7 @@ export function CustomersPage() {
   const showInactive = params.get('desactivados') === '1'
   const onlyPending = params.get('ubicacion') === 'pendiente'
   const onlyAccepting = params.get('avisos') === 'aceptan'
+  const onlyReview = params.get('revision') === 'pendiente'
   const [text, setText] = useState(q)
   const searchId = useId()
 
@@ -54,8 +55,15 @@ export function CustomersPage() {
     )
 
   const customers = useResource(
-    () => listCustomers({ q, includeInactive: showInactive, locationPending: onlyPending, acceptsNotices: onlyAccepting }),
-    `${q}|${showInactive}|${onlyPending}|${onlyAccepting}`,
+    () =>
+      listCustomers({
+        q,
+        includeInactive: showInactive,
+        locationPending: onlyPending,
+        acceptsNotices: onlyAccepting,
+        needsReview: onlyReview,
+      }),
+    `${q}|${showInactive}|${onlyPending}|${onlyAccepting}|${onlyReview}`,
   )
 
   return (
@@ -118,6 +126,14 @@ export function CustomersPage() {
           />
           Solo quienes aceptan avisos de cargamento
         </label>
+        <label className={formStyles.checkbox}>
+          <input
+            type="checkbox"
+            checked={onlyReview}
+            onChange={(event) => toggle('revision', 'pendiente')(event.target.checked)}
+          />
+          Solo por revisar
+        </label>
       </search>
 
       <LoadState resource={customers}>
@@ -127,6 +143,7 @@ export function CustomersPage() {
             searching={Boolean(q)}
             onlyPending={onlyPending}
             onlyAccepting={onlyAccepting}
+            onlyReview={onlyReview}
           />
         )}
       </LoadState>
@@ -139,14 +156,25 @@ function CustomerList({
   searching,
   onlyPending,
   onlyAccepting,
+  onlyReview,
 }: {
   customers: Customer[]
   searching: boolean
   onlyPending: boolean
   onlyAccepting: boolean
+  onlyReview: boolean
 }) {
   const count = customers.length === 1 ? '1 cliente' : `${customers.length} clientes`
   if (customers.length === 0) {
+    if (onlyReview && !searching) {
+      return (
+        <EmptyState icon={ClipboardText} title="No hay clientes por revisar">
+          {onlyPending || onlyAccepting
+            ? 'Ninguno cumple además los otros filtros.'
+            : 'Aquí aparecen quienes se registran al hacer un pedido por WhatsApp.'}
+        </EmptyState>
+      )
+    }
     if (onlyAccepting && !searching) {
       return (
         <EmptyState icon={ChatText} title="Ningún cliente aceptó recibir avisos">
@@ -202,6 +230,11 @@ function CustomerList({
               <span className={styles.cardTop}>
                 <span className={styles.cardTitle}>{customer.name}</span>
                 {!customer.is_active && <Tag>Desactivado</Tag>}
+                {customer.needs_review && (
+                  <Tag tone="info" icon={ClipboardText}>
+                    Por revisar
+                  </Tag>
+                )}
                 {customer.location_status === 'PENDING' && (
                   <Tag tone="warning" icon={MapPin}>
                     Ubicación pendiente

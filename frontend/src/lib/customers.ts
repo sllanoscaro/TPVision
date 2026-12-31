@@ -18,7 +18,7 @@ export type ShipmentNotices = {
   status: 'UNSET' | 'GRANTED' | 'WITHDRAWN'
   /** Último cambio y su medio; vacíos si nunca respondió. */
   changed_at: string | null
-  source: 'ADMIN' | 'WHATSAPP_BUTTON' | 'WHATSAPP_SETTINGS' | ''
+  source: 'ADMIN' | 'WHATSAPP_BUTTON' | 'WHATSAPP_SETTINGS' | 'WHATSAPP_FORM' | ''
 }
 
 export type Customer = UsualSchedule & Located & {
@@ -29,6 +29,8 @@ export type Customer = UsualSchedule & Located & {
   address: string
   commune: Commune
   is_active: boolean
+  /** Se registró desde WhatsApp y falta que el administrador revise sus datos. */
+  needs_review: boolean
   shipment_notices: ShipmentNotices
   created_at: string
   updated_at: string
@@ -36,6 +38,8 @@ export type Customer = UsualSchedule & Located & {
 
 export type CustomerInput = Pick<Customer, 'name' | 'phone' | 'address' | 'commune' | keyof UsualSchedule> & {
   is_active?: boolean
+  /** Solo se puede quitar la marca. */
+  needs_review?: false
   accepts_shipment_notices?: boolean
 } & Partial<LocationInput>
 
@@ -45,7 +49,7 @@ export type DuplicateOf = { id: number; name: string; is_active: boolean }
 const URL = '/api/customers/'
 
 export function listCustomers(
-  params: { q?: string; includeInactive?: boolean; locationPending?: boolean; acceptsNotices?: boolean } = {},
+  params: { q?: string; includeInactive?: boolean; locationPending?: boolean; acceptsNotices?: boolean; needsReview?: boolean } = {},
 ) {
   return apiRequest<Customer[]>(
     URL +
@@ -54,6 +58,7 @@ export function listCustomers(
         include_inactive: params.includeInactive,
         location: params.locationPending ? 'pending' : undefined,
         shipment_notices: params.acceptsNotices ? 'granted' : undefined,
+        review: params.needsReview ? 'pending' : undefined,
       }),
   )
 }

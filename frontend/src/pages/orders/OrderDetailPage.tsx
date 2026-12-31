@@ -7,8 +7,10 @@ import {
   PencilSimple,
   Plus,
   Truck,
+  UserCheck,
   Warning,
   WarningCircle,
+  WhatsappLogo,
   XCircle,
 } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
@@ -30,9 +32,18 @@ import { communeLabel, formatPhone } from '../../lib/customers'
 import { flash } from '../../lib/flash'
 import { formatCLP, formatDateTime, formatInteger, formatLongDate, formatWindow } from '../../lib/format'
 import { locationUrl } from '../../lib/maps'
-import { getOrder, readShortages, setOrderPaid, STATUS_LABELS, transitionOrder } from '../../lib/orders'
+import {
+  correctionText,
+  getOrder,
+  readShortages,
+  setOrderPaid,
+  STATUS_LABELS,
+  transitionOrder,
+  visibleAcceptance,
+} from '../../lib/orders'
 import type { OrderDetail, OrderEvent, OrderStatus, Shortage } from '../../lib/orders'
 import { ordersListPath } from '../../lib/ordersList'
+import { ordersChanged } from '../../lib/pendingOrders'
 import { useResource } from '../../lib/useResource'
 import listStyles from '../List.module.css'
 import styles from './OrderDetailPage.module.css'
@@ -123,11 +134,13 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
   const [primary, ...secondary] = forward
   const canCancel = transitions.includes('CANCELLED')
   const hasDelivery = Boolean(order.delivery_date && order.window_from && order.window_to)
+  const acceptance = visibleAcceptance(order)
   const paymentLocked = order.status === 'CANCELLED' || order.status === 'FINALIZED'
   const editPath = `/pedidos/${order.id}/editar`
 
   const afterAction = (updated: OrderDetail, text: string) => {
     onChange(updated)
+    ordersChanged()
     setMessage(text)
     // El botón usado puede desaparecer: el foco vuelve al bloque de acciones.
     requestAnimationFrame(() => actionsHeading.current?.focus())
@@ -209,6 +222,7 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
           <h2 id="order-actions" ref={actionsHeading} tabIndex={-1} className={styles.cardTitle}>
             Estado y pago
           </h2>
+          {order.source === 'WHATSAPP' && <WhatsAppOrigin order={order} />}
           <p role="status" className={styles.muted}>
             {message}
           </p>
@@ -381,6 +395,12 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
             : `Se reservarán ${bagsText(order.bags)} del stock.`}
         </p>
         <p>Entrega acordada: {deliveryText(order)}.</p>
+        {order.status === 'PENDING' && acceptance && acceptance !== 'CURRENT' && (
+          <p className={styles.warning}>
+            <WarningCircle weight="bold" aria-hidden="true" />
+            {acceptance === 'OUTDATED' ? OUTDATED_BEFORE_CONFIRMING : 'El cliente aún no acepta el resumen de este pedido.'}
+          </p>
+        )}
       </ConfirmDialog>
       <ShortageDialog
         shortages={shortages}
@@ -410,6 +430,32 @@ function Detail({ order, onChange }: { order: OrderDetail; onChange: (order: Ord
         <p>Cancelado es un estado final: el pedido se conserva en el historial, pero ya no se puede retomar.</p>
       </ConfirmDialog>
     </div>
+  )
+}
+
+const OUTDATED = 'El pedido cambió después de que el cliente lo aceptó.'
+const OUTDATED_BEFORE_CONFIRMING = `${OUTDATED} Avísale del cambio antes de confirmar.`
+
+/** Origen del pedido y si el cliente aceptó el resumen, mientras importa saberlo. */
+function WhatsAppOrigin({ order }: { order: OrderDetail }) {
+  const acceptance = visibleAcceptance(order)
+  return (
+    <>
+      <p className={styles.origin}>
+        <WhatsappLogo aria-hidden="true" />
+        <span>
+          Hecho por el cliente en WhatsApp.
+          {acceptance === 'CURRENT' && order.accepted_at && ` Aceptó el resumen el ${formatDateTime(order.accepted_at)}.`}
+          {acceptance === 'NONE' && ' Aún no acepta el resumen.'}
+        </span>
+      </p>
+      {acceptance === 'OUTDATED' && (
+        <p className={styles.warning}>
+          <WarningCircle weight="bold" aria-hidden="true" />
+          {order.status === 'PENDING' ? OUTDATED_BEFORE_CONFIRMING : `${OUTDATED} Avísale del cambio.`}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -469,6 +515,15 @@ function eventText(event: OrderEvent): { title: string; detail?: string; icon: I
       )
       .join('; ')
     return { title: `${bags === 1 ? 'Se agregó' : 'Se agregaron'} ${bagsText(bags)} en reparto`, detail: lines || undefined, icon: Plus }
+  }
+  if (event.kind === 'CUSTOMER_ACCEPTED') return { title: 'El cliente aceptó el pedido', icon: UserCheck }
+  if (event.kind === 'CUSTOMER_CORRECTED') {
+    const { before, after } = event.detail
+    return {
+      title: 'El cliente corrigió el pedido',
+      detail: before && after ? correctionText(before, after) : undefined,
+      icon: PencilSimple,
+    }
   }
   const to = event.to_status
   if (!to) return { title: 'Cambio de estado', icon: Clock }

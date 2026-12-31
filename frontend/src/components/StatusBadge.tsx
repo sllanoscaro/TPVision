@@ -1,7 +1,7 @@
-import { ArrowCounterClockwise, CalendarCheck, CheckCircle, Clock, Package, Truck, XCircle } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, CalendarCheck, CheckCircle, Clock, HourglassMedium, Package, Truck, UserCheck, Warning, XCircle } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import { STATUS_LABELS } from '../lib/orders'
-import type { OrderStatus } from '../lib/orders'
+import type { Acceptance, OrderStatus } from '../lib/orders'
 import styles from './StatusBadge.module.css'
 
 type Tone = 'neutral' | 'info' | 'primary' | 'warning' | 'success' | 'danger'
@@ -24,6 +24,22 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
       <StatusIcon weight="bold" aria-hidden="true" />
       {STATUS_LABELS[status]}
     </span>
+  )
+}
+
+const ACCEPTANCE_STYLE: Record<Acceptance, { icon: Icon; tone: Tone; label: string }> = {
+  CURRENT: { icon: UserCheck, tone: 'success', label: 'Cliente aceptó' },
+  NONE: { icon: HourglassMedium, tone: 'neutral', label: 'Sin aceptar' },
+  OUTDATED: { icon: Warning, tone: 'warning', label: 'Aceptó otra versión' },
+}
+
+/** Si el cliente aceptó el resumen de su pedido hecho por WhatsApp. */
+export function AcceptanceBadge({ acceptance }: { acceptance: Acceptance }) {
+  const { icon, tone, label } = ACCEPTANCE_STYLE[acceptance]
+  return (
+    <Tag tone={tone} icon={icon}>
+      {label}
+    </Tag>
   )
 }
 

@@ -4,9 +4,13 @@ WHATSAPP_APP_SECRET, para probar sin Meta (ver README, "Avisos por WhatsApp").
   python manage.py whatsapp_simulate status <wamid|#pedido> delivered|read|failed
   python manage.py whatsapp_simulate message <celular> "<texto>"
   python manage.py whatsapp_simulate button <wamid>
+  python manage.py whatsapp_simulate form <celular>
+  python manage.py whatsapp_simulate tap <celular> accept|correct
 
 `button` toca el botón de un aviso de cargamento o de una invitación enviados.
 `#<pedido>` toma el último aviso enviado de ese pedido.
+`form` no envía nada: muestra el enlace del último formulario de pedido de ese celular,
+para abrirlo en el navegador. `tap` toca un botón de su último resumen.
 """
 
 import json
@@ -20,7 +24,8 @@ from django.core.management.base import BaseCommand, CommandError
 
 from customers.normalization import InvalidMobileError, normalize_cl_mobile
 from whatsapp.broadcasts import TEMPLATES
-from whatsapp.models import OutgoingMessage
+from whatsapp.models import MessageKind, OrderForm, OutgoingMessage
+from whatsapp.order_forms import form_url
 from whatsapp.views import signature_for
 
 DEFAULT_URL = "http://localhost:8000/webhooks/whatsapp/"
@@ -58,13 +63,28 @@ class Command(BaseCommand):
         button = events.add_parser("button", help="Toque del botón de un aviso de cargamento o de una invitación.")
         button.add_argument("target", help="wamid del mensaje enviado.")
 
+        form = events.add_parser("form", help="Muestra el enlace del último formulario enviado a un celular.")
+        form.add_argument("phone", help="Celular del cliente.")
+
+        tap = events.add_parser("tap", help="Toque de un botón del último resumen enviado a un celular.")
+        tap.add_argument("phone", help="Celular del cliente.")
+        tap.add_argument("action", choices=["accept", "correct"])
+
     def handle(self, *args, event: str, url: str, **options):
+        if event == "form":
+            self._print_link(options["phone"])
+            return
         if not settings.WHATSAPP_APP_SECRET:
             raise CommandError(
                 "Falta WHATSAPP_APP_SECRET en el .env: el webhook rechaza los eventos sin firma. "
                 "En local sirve cualquier valor (ver README, \"Avisos por WhatsApp\")."
             )
-        build = {"status": self._status, "message": self._message, "button": self._button}[event]
+        build = {
+            "status": self._status,
+            "message": self._message,
+            "button": self._button,
+            "tap": self._tap,
+        }[event]
         payload = build(**options)
         body = json.dumps(payload).encode()
         request = urllib.request.Request(
@@ -100,12 +120,38 @@ class Command(BaseCommand):
             event["errors"] = [{"code": code, "title": "Simulado", "error_data": {"details": "Evento simulado"}}]
         return envelope({"statuses": [event]})
 
-    def _message(self, *, phone: str, text: str, **options) -> dict:
+    @staticmethod
+    def _mobile(phone: str) -> str:
         try:
-            normalized = normalize_cl_mobile(phone)
+            return normalize_cl_mobile(phone)
         except InvalidMobileError as error:
             raise CommandError("El celular no es válido: usa un celular chileno, p. ej. 9 1234 5678.") from error
-        return self._inbound(normalized, {"type": "text", "text": {"body": text}})
+
+    def _message(self, *, phone: str, text: str, **options) -> dict:
+        return self._inbound(self._mobile(phone), {"type": "text", "text": {"body": text}})
+
+    def _print_link(self, phone: str) -> None:
+        normalized = self._mobile(phone)
+        form = OrderForm.objects.filter(phone=normalized).last()
+        if form is None:
+            raise CommandError(f"No hay un formulario enviado a {normalized}. Prueba primero con «message».")
+        self.stdout.write(form_url(form))
+
+    def _tap(self, *, phone: str, action: str, **options) -> dict:
+        normalized = self._mobile(phone)
+        summary = OutgoingMessage.objects.filter(kind=MessageKind.ORDER_SUMMARY, phone=normalized).last()
+        if summary is None:
+            raise CommandError(f"No hay un resumen enviado a {normalized}.")
+        replies = [button["reply"] for button in summary.interactive["action"]["buttons"]]
+        reply = next(reply for reply in replies if f":{action}:" in reply["id"])
+        return self._inbound(
+            normalized,
+            {
+                "type": "interactive",
+                "interactive": {"type": "button_reply", "button_reply": reply},
+                "context": {"id": summary.wamid or ""},
+            },
+        )
 
     def _button(self, *, target: str, **options) -> dict:
         message = OutgoingMessage.objects.filter(wamid=target).first()

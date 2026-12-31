@@ -1,7 +1,7 @@
 import { ApiError, apiRequest, query } from './api'
 import type { Commune, Customer } from './customers'
 import type { UsualSchedule } from './delivery'
-import { bagsText, formatInteger } from './format'
+import { bagsText, formatInteger, formatShortDate, formatWindow } from './format'
 import type { LocationInput, Located } from './geo'
 
 export type OrderStatus =
@@ -62,8 +62,17 @@ export function toOrderCustomer(customer: Customer): OrderCustomer {
   }
 }
 
+/** Quién hizo el pedido: el administrador o el cliente desde WhatsApp. */
+export type OrderSource = 'ADMIN' | 'WHATSAPP'
+
+/** Si el cliente aceptó el pedido tal como está, una versión anterior o ninguna. */
+export type Acceptance = 'NONE' | 'CURRENT' | 'OUTDATED'
+
 export type Order = Located & {
   id: number
+  source: OrderSource
+  acceptance: Acceptance
+  accepted_at: string | null
   customer: OrderCustomer
   address: string
   commune: Commune
@@ -104,9 +113,17 @@ export type Shortage = {
   missing: number
 }
 
+/** Lo que el cliente puede corregir de su pedido, antes o después de hacerlo. */
+export type OrderSnapshot = {
+  lines: { product_id: number; product: string; quantity: number }[]
+  delivery_date: string | null
+  window_from: string | null
+  window_to: string | null
+}
+
 export type OrderEvent = {
   id: number
-  kind: 'STATUS_CHANGE' | 'BAGS_ADDED' | 'STOCK_SHORTAGE'
+  kind: 'STATUS_CHANGE' | 'BAGS_ADDED' | 'STOCK_SHORTAGE' | 'CUSTOMER_ACCEPTED' | 'CUSTOMER_CORRECTED'
   from_status: OrderStatus | null
   to_status: OrderStatus | null
   detail: {
@@ -115,6 +132,9 @@ export type OrderEvent = {
     /** STOCK_SHORTAGE: se confirmó o se guardó un cambio con stock insuficiente. */
     action?: 'confirm' | 'edit'
     shortages?: Shortage[]
+    /** CUSTOMER_CORRECTED: el pedido antes y después de la corrección. */
+    before?: OrderSnapshot
+    after?: OrderSnapshot
   }
   created_at: string
 }
@@ -142,7 +162,7 @@ export type OrderInput = {
  */
 export type OrderChanges = Partial<Omit<OrderInput, 'customer'>> & { update_customer_address?: true; allow_shortage?: true }
 
-export type OrderFilters = { status?: OrderStatus[]; from?: string; to?: string; customer?: number; product?: number }
+export type OrderFilters = { status?: OrderStatus[]; from?: string; to?: string; customer?: number; product?: number; source?: 'whatsapp' }
 
 const URL = '/api/orders/'
 
@@ -155,6 +175,7 @@ export function listOrders(filters: OrderFilters = {}) {
         to: filters.to,
         customer: filters.customer,
         product: filters.product,
+        source: filters.source,
       }),
   )
 }
@@ -186,6 +207,36 @@ export function readShortages(failure: unknown): Shortage[] | null {
 
 export function setOrderPaid(id: number, isPaid: boolean) {
   return apiRequest<OrderDetail>(`${URL}${id}/payment/`, { method: 'POST', body: { is_paid: isPaid } })
+}
+
+/**
+ * Aceptación que importa mostrar: solo en pedidos hechos por WhatsApp y hasta
+ * que salen a reparto. En los demás casos, `null`.
+ */
+export function visibleAcceptance(order: Pick<Order, 'source' | 'status' | 'acceptance'>): Acceptance | null {
+  const open = order.status === 'PENDING' || order.status === 'CONFIRMED'
+  return order.source === 'WHATSAPP' && open ? order.acceptance : null
+}
+
+const deliveryPhrase = ({ delivery_date, window_from, window_to }: OrderSnapshot) =>
+  delivery_date ? [formatShortDate(delivery_date), formatWindow(window_from, window_to)].filter(Boolean).join(', ') : 'sin fecha'
+
+/** "Pellet Sur 15 kg: de 10 a 15 bolsas; entrega: de … a …" */
+export function correctionText(before: OrderSnapshot, after: OrderSnapshot): string {
+  const changes: string[] = []
+  const previous = new Map(before.lines.map((line) => [line.product_id, line]))
+  for (const line of after.lines) {
+    const old = previous.get(line.product_id)
+    previous.delete(line.product_id)
+    if (!old) changes.push(`agregó ${bagsText(line.quantity)} de ${line.product}`)
+    else if (old.quantity !== line.quantity)
+      changes.push(`${line.product}: de ${formatInteger(old.quantity)} a ${bagsText(line.quantity)}`)
+  }
+  for (const line of previous.values()) changes.push(`quitó ${line.product}`)
+  const [from, to] = [deliveryPhrase(before), deliveryPhrase(after)]
+  if (from !== to) changes.push(`entrega: de ${from} a ${to}`)
+  const text = changes.join('; ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 const FEE_URL = '/api/settings/delivery-fee/'

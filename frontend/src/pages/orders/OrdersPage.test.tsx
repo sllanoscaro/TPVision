@@ -36,7 +36,10 @@ function filterOrders({ url }: FakeRequest) {
 }
 
 const orderRequests = (backend: ReturnType<typeof mockBackend>) =>
-  backend.requests.filter((request) => request.url.startsWith('/api/orders/')).map((request) => request.url)
+  backend.requests
+    .map((request) => request.url)
+    // Sin el contador del menú, que se consulta en todas las pantallas.
+    .filter((url) => url.startsWith('/api/orders/') && url !== '/api/orders/whatsapp-pending/')
 
 describe('lista de pedidos', () => {
   it('muestra cliente, comuna, entrega, bolsas, total, pago y estado de cada pedido', async () => {
