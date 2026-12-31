@@ -1,0 +1,149 @@
+/* Página pública de pedido: una columna, pensada primero para celular. */
+.page {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  inline-size: min(100%, var(--field-max) + 2 * var(--space-4));
+  min-block-size: 100dvh;
+  margin-inline: auto;
+  padding: max(var(--space-5), env(safe-area-inset-top, 0px)) var(--space-4)
+    max(var(--space-6), env(safe-area-inset-bottom, 0px));
+}
+
+.header {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.icon {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  color: var(--color-primary);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.lead {
+  color: var(--color-text-muted);
+}
+
+/* --- Productos: nombre y precio a la izquierda, bolsas a la derecha --------- */
+.products > li {
+  padding-block: var(--space-3);
+}
+
+.products > li + li {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.product {
+  grid-template-columns: minmax(0, 1fr) 6rem;
+  align-items: center;
+  column-gap: var(--space-4);
+}
+
+.product > div {
+  display: contents;
+}
+
+.product label {
+  align-self: end;
+}
+
+.product input {
+  grid-area: 1 / 2 / span 2;
+}
+
+/* Precio */
+.product input + p {
+  grid-area: 2 / 1;
+  align-self: start;
+}
+
+/* Error */
+.product input + p + p {
+  grid-area: 3 / 1 / auto / -1;
+}
+
+/* --- Total y envío ----------------------------------------------------------- */
+.receipt {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.receipt dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.receipt dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.receipt dt {
+  min-inline-size: 0;
+  color: var(--color-text-muted);
+}
+
+.receipt dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.receipt .receiptTotal {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.receiptTotal dt {
+  color: var(--color-text);
+}
+
+.total {
+  font-size: var(--text-lg);
+}
+
+.alert {
+  color: var(--color-danger);
+  font-weight: var(--weight-medium);
+}
+
+.alert:empty {
+  display: none;
+}
+
+/* --- Contacto ------------------------------------------------------------------ */
+.footer {
+  display: grid;
+  justify-items: start;
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.contact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-size);
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+  text-underline-offset: 0.2em;
+}
+
+.contact svg {
+  flex-shrink: 0;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
