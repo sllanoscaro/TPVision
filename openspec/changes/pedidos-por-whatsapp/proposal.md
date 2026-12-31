@@ -8,17 +8,18 @@ Para que el pedido registrado corresponda exactamente a lo que el cliente pidió
 
 ## What Changes
 
-- **Formulario de pedido dentro de WhatsApp (WhatsApp Flows).** El cliente elige productos activos y cantidades, y una fecha y franja de entrega preferidas.
+- **Formulario de pedido en una página web de TPVision.** El cliente la abre con un botón que recibe por WhatsApp, sin iniciar sesión. Elige productos activos y cantidades, y una fecha y franja de entrega preferidas.
+  - Reemplaza al formulario de WhatsApp Flows, ya programado y nunca encendido: Meta exige un negocio verificado para enviarlo, y el usuario no pudo verificarlo (30 de diciembre de 2026).
   - Se descartan el texto libre y su interpretación con IA, por su ambigüedad.
 - **Acceso al formulario.**
-  - Con un botón [Hacer un pedido], que se agrega a la respuesta automática de `avisos-de-pedidos-whatsapp`.
+  - Con un botón [Hacer un pedido], que se agrega a la respuesta automática de `avisos-de-pedidos-whatsapp`. El enlace es personal, no exige contraseña y vence a las 23 horas.
   - Quien responde a un aviso de cargamento recibe esa misma respuesta, aunque ya la haya recibido ese día. Así no hay que cambiar la plantilla del aviso ni volver a aprobarla.
 - **Identificación del cliente por su número de WhatsApp.** Se compara con el celular normalizado y único de `customers`.
   - **Cliente nuevo:** el formulario pide además nombre, dirección y comuna, solo Temuco o Padre Las Casas, y si acepta avisos de cargamento.
     - Se registra con ubicación pendiente. El administrador la confirma en TPVision con el flujo que ya existe.
     - Queda marcado "registrado por WhatsApp, por revisar".
   - **Número que no es un celular chileno, o cliente desactivado:** recibe el contacto del administrador.
-- **Pedido Pendiente y resumen para el cliente.** El sistema crea el pedido en Pendiente con los precios vigentes y el cargo por despacho configurado, y guarda el mensaje original.
+- **Pedido Pendiente y resumen para el cliente.** El sistema crea el pedido en Pendiente con los precios vigentes y el cargo por despacho configurado, y guarda los datos que envió el cliente.
   - Le envía al cliente un resumen con productos, bolsas, dirección, fecha, franja y monto total, con los botones [Es correcto] y [Corregir].
 - **Aceptación del cliente.**
   - [Es correcto] queda registrado en el historial del pedido como aceptación del cliente.
@@ -51,12 +52,11 @@ Fuera de alcance:
 ## Impact
 
 - **Backend:**
-  - los dos formularios de Flows (cliente registrado y cliente nuevo), sin endpoint de datos: los productos y precios viajan en el mensaje que abre el formulario;
-  - el manejo de las respuestas del formulario y de los botones en el webhook;
+  - una API pública, protegida por el enlace personal, que entrega los datos del formulario y recibe el pedido;
+  - el manejo de los botones del resumen en el webhook;
   - la creación y la corrección de pedidos y clientes reutilizan `orders.services` y las validaciones de `customers`;
-  - campos de origen, aceptación y revisión con sus migraciones.
-- **Frontend:** el origen y la aceptación en la lista y el detalle de pedidos, la marca de revisión en clientes y el contador del menú.
-- **Configuración externa, a cargo del usuario:**
-  - verificación del negocio en Meta, que Meta exige para publicar y enviar formularios;
-  - publicación de los dos formularios en Meta.
+  - campos de origen, aceptación y revisión con sus migraciones;
+  - se quita el código propio de WhatsApp Flows.
+- **Frontend:** la página pública del formulario, sin el menú ni el inicio de sesión; el origen y la aceptación en la lista y el detalle de pedidos, la marca de revisión en clientes y el contador del menú.
+- **Configuración externa:** ninguna en Meta. Se enciende con una variable en el servidor.
 - **Dependencias:** ninguna librería nueva.
